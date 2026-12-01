@@ -281,12 +281,17 @@ impl Provider {
         }
         all.extend(vars.clone());
 
+        // A submit that returns the media and captures no id ends the job, as in `submit`.
+        let sync = steps.submit.has_outputs() && !steps.submit.capture.contains_key("id");
         let mut out = Vec::new();
         for (name, step) in steps.named() {
             let (method, input) = if starts_job(name) { ("POST", input) } else { ("GET", &Value::Null) };
             let ctx = self.ctx(&all, input, Mode::DryRun);
             let req = self.prepare(name, step, method, &ctx)?;
             out.push(Exchange::new(name, req.record(auth.placeholders()), Err("dry run: not sent".into())));
+            if name == "submit" && sync {
+                break;
+            }
         }
         Ok(out)
     }
@@ -1109,5 +1114,8 @@ outputs = ["/out"]
         assert_eq!(reqs[0].request.body, Some(json!({ "model": "video/x", "input": { "prompt": "cat" } })));
         assert_eq!(reqs[1].request.url, "<status_url from submit /data/status_url>");
         assert_eq!(reqs[2].request.url, "https://x.test/files/<file from poll /data/file>");
+        let sync = p.dry_run("sync/x", &json!({}), &Map::new()).unwrap();
+        let urls: Vec<_> = sync.iter().map(|e| e.request.url.as_str()).collect();
+        assert_eq!(urls, ["https://x.test/sync"], "a synchronous submit ends the job: the inherited poll is not shown");
     }
 }
