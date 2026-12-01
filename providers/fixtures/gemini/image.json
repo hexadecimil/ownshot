@@ -17,6 +17,7 @@
         "url": "https://generativelanguage.googleapis.com/v1beta/interactions",
         "body": {
           "model": "gemini-3-pro-image",
+          "store": false,
           "input": [
             {
               "type": "text",
