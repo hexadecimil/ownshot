@@ -382,6 +382,11 @@ impl Spec {
         [("upload", main), ("upload.fallback", fallback)].into_iter().filter_map(|(name, u)| Some((name, u?)))
     }
 
+    /// `upload` or `upload.fallback`: which of the spec's tables `u` is.
+    pub fn upload_name(&self, u: &Upload) -> &'static str {
+        self.uploads().find(|(_, x)| std::ptr::eq(*x, u)).map_or("upload", |(name, _)| name)
+    }
+
     fn validate_uploads(&self) -> Result<()> {
         let Some(main) = &self.upload else { return Ok(()) };
         ensure!(
@@ -395,9 +400,14 @@ impl Spec {
         );
         if let Some(f) = &main.fallback {
             ensure!(
-                f.kind.is_hosted() && f.tool.is_none() && f.max_request_bytes.is_none() && f.max_image_side.is_none(),
+                f.kind.is_hosted()
+                    && f.tool.is_none()
+                    && f.fallback.is_none()
+                    && f.max_request_bytes.is_none()
+                    && f.max_image_side.is_none()
+                    && f.usage.is_none(),
                 "[upload.fallback]: use a hosted type sent with `url` (multipart, json, raw, put or post_form); \
-                 max_image_side belongs on [upload] and applies to the fallback too"
+                 max_image_side and usage belong on [upload] and apply to the fallback too"
             );
         }
         for (name, u) in self.uploads() {
@@ -599,8 +609,17 @@ fn validate_upload(name: &str, u: &Upload) -> Result<()> {
             "[{name}]: {kind} needs url, capture upload_url, and capture file_url or complete + result"
         ),
         UploadKind::Raw => ensure!(
-            u.url.is_some() && u.tool.is_none() && u.result.is_some() && u.body.is_none() && u.fields.is_empty(),
-            "[{name}]: raw sends the file itself as the body: set url and result, not body or fields"
+            u.url.is_some()
+                && u.tool.is_none()
+                && u.result.is_some()
+                && u.body.is_none()
+                && u.fields.is_empty()
+                && u.file_field.is_none()
+                && u.capture.is_empty()
+                && u.put_headers.is_none()
+                && u.form_fields.is_none(),
+            "[{name}]: raw sends the file itself as the body: set url and result; body, fields, file_field, capture, \
+             put_headers and form_fields do not apply"
         ),
         UploadKind::Multipart | UploadKind::Json => {
             ensure!(u.url.is_some() && u.tool.is_none() && u.result.is_some(), "[{name}]: {kind} needs url and result")

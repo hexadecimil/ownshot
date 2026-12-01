@@ -315,17 +315,21 @@ pub async fn upload_all(app: &App, ids: &[String], provider: &str, trace: &mut T
     let main = p.upload_spec()?;
     let mut files = Vec::with_capacity(ids.len());
     for id in ids {
-        files.push(Source::of(app, get(app, id)?, main.max_image_side).await?);
+        let asset = get(app, id).with_context(|| format!("resolving {{{{asset:{id}}}}} for {provider}"))?;
+        files.push(Source::of(app, asset, main.max_image_side).await?);
     }
-    let upload = match (main.max_request_bytes, main.fallback.as_deref()) {
-        (Some(max), Some(fallback)) if inline_bytes(&files).await? > max => fallback,
-        _ => main,
+    let (upload, why) = match (main.max_request_bytes, main.fallback.as_deref()) {
+        (Some(max), Some(fallback)) => match inline_bytes(&files).await? {
+            bytes if bytes > max => (fallback, format!(" (as [upload.fallback]: inline, the job's files would add {bytes} bytes, over max_request_bytes {max})")),
+            _ => (main, String::new()),
+        },
+        _ => (main, String::new()),
     };
     let mut uploaded = HashMap::new();
     for file in files {
         let value = upload_one(app, &p, upload, &file, trace)
             .await
-            .with_context(|| format!("resolving {{{{asset:{}}}}} for {provider}", file.id))?;
+            .with_context(|| format!("resolving {{{{asset:{}}}}} for {provider}{why}", file.id))?;
         uploaded.insert(file.id, value);
     }
     Ok(uploaded)
@@ -387,9 +391,10 @@ impl Source {
 async fn inline_bytes(files: &[Source]) -> Result<u64> {
     let mut total = 0;
     for f in files {
-        total += tokio::fs::metadata(&f.path).await.with_context(|| format!("cannot read {}", f.path.display()))?.len();
+        let len = tokio::fs::metadata(&f.path).await.with_context(|| format!("cannot read {}", f.path.display()))?.len();
+        total += len.div_ceil(3) * 4;
     }
-    Ok(total.div_ceil(3) * 4)
+    Ok(total)
 }
 
 /// Replaces tags and/or description; `None` keeps the current value.
@@ -428,12 +433,13 @@ pub fn review(
     ids.iter().map(|id| get_with(&conn, &app.assets_dir, id)?.ok_or_else(|| not_found(id))).collect()
 }
 
-/// Removes the file and its row; reference, collection and upload-cache entries go with it,
+/// Removes the file, its preview and fitted copies, and its row; reference, collection and upload-cache entries go with it,
 /// lineage edges stay so jobs still show what they were made from.
 pub fn delete(app: &App, id: &str) -> Result<Asset> {
     let asset = get(app, id)?;
     app.db.conn().execute("DELETE FROM assets WHERE id = ?1", [id])?;
     let _ = std::fs::remove_file(previews::path(&app.assets_dir, id));
+    previews::remove_fitted(&app.assets_dir, id);
     match std::fs::remove_file(&asset.path) {
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e).with_context(|| format!("cannot remove {}", asset.path)),
         _ => Ok(asset),

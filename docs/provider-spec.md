@@ -293,7 +293,7 @@ a plain URL, e.g. Luma's `{"file_id": …}`; `upload_asset` returns it.
 
 `max_image_side` (any type, optional) scales larger images down to fit that many
 pixels on their longest side before upload, as JPEG (PNG when the image may be
-transparent); the library file is not changed. Set it for providers whose models
+transparent; an animated image keeps its first frame); the library file is not changed. Set it for providers whose models
 see no more than that, to keep requests small without losing anything the model sees.
 Needs ffmpeg; without it the original is sent.
 

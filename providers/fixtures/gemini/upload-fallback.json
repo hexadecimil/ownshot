@@ -7,7 +7,7 @@
   },
   "exchanges": [
     {
-      "step": "upload",
+      "step": "upload.fallback",
       "request": {
         "method": "POST",
         "url": "https://generativelanguage.googleapis.com/upload/v1beta/files?uploadType=media",

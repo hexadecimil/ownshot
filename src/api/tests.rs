@@ -385,6 +385,8 @@ async fn max_image_side_sends_a_fitted_copy() {
     let probe = crate::library::media::probe(&app, &fitted).await.unwrap().unwrap();
     assert_eq!((probe.width, probe.height), (Some(100), Some(50)), "longest side fits, aspect kept");
     assert_eq!(std::fs::read(&photo.path).unwrap().len() as i64, photo.bytes, "the library file is untouched");
+    delete_asset(&app, AssetParams { asset_id: photo.id.clone() }).unwrap();
+    assert!(!fitted.exists(), "fitted copies go with the asset");
 }
 
 #[tokio::test]

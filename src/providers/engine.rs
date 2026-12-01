@@ -351,6 +351,7 @@ impl Provider {
         vars.insert("data_uri".into(), Value::String(data_uri.clone()));
         vars.insert("size_bytes".into(), json!(bytes.len()));
 
+        let name = self.spec.upload_name(upload);
         let result = match upload.kind {
             UploadKind::Inline => None,
             UploadKind::DataUri => Some(Value::String(data_uri)),
@@ -361,7 +362,7 @@ impl Provider {
             vars.insert("result".into(), result);
         }
         render_value(template, &self.ctx(&vars, &Value::Null, self.mode()))
-            .with_context(|| format!("{}: rendering reference", self.at("upload")))
+            .with_context(|| format!("{}: rendering reference", self.at(name)))
     }
 
     /// Sends the file to the provider; returns what `result` (or `file_url`) points at.
@@ -374,14 +375,15 @@ impl Provider {
         mime: &str,
         trace: &mut Trace,
     ) -> Result<Value> {
-        let at = self.at("upload");
+        let name = self.spec.upload_name(upload);
+        let at = self.at(name);
         let ctx = self.ctx(vars, &Value::Null, self.mode());
         let file_field = upload.file_field.as_deref().unwrap_or("file");
         let req = match &upload.tool {
-            Some(tool) => self.tool_request("upload", tool, upload.arguments.as_ref(), &ctx)?,
-            None => self.upload_request(upload, &ctx, file_name, mime, &mut bytes)?,
+            Some(tool) => self.tool_request(name, tool, upload.arguments.as_ref(), &ctx)?,
+            None => self.upload_request(name, upload, &ctx, file_name, mime, &mut bytes)?,
         };
-        let doc = self.round_trip("upload", &self.auth, req, true, trace).await?;
+        let doc = self.round_trip(name, &self.auth, req, true, trace).await?;
 
         if !matches!(upload.kind, UploadKind::Put | UploadKind::PostForm) {
             return pointed(&doc, upload.result.as_deref().unwrap_or_default(), &at, "result");
@@ -422,8 +424,8 @@ impl Provider {
     }
 
     /// The `[upload]` HTTP request; a multipart or raw upload takes the file bytes.
-    fn upload_request(&self, upload: &Upload, ctx: &Ctx, file_name: &str, mime: &str, bytes: &mut Vec<u8>) -> Result<Request> {
-        let at = self.at("upload");
+    fn upload_request(&self, name: &str, upload: &Upload, ctx: &Ctx, file_name: &str, mime: &str, bytes: &mut Vec<u8>) -> Result<Request> {
+        let at = self.at(name);
         let url = self.url(upload.url.as_deref().unwrap_or_default(), ctx)?;
         let mut headers = self.headers(&Step::default(), ctx)?;
         let method = method_name(upload.method.as_deref(), "POST");

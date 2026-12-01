@@ -59,7 +59,7 @@ pub async fn fitted(app: &App, asset: &Asset, max_side: u32) -> Result<Option<(P
         return Ok(Some((out, out_mime)));
     }
     tokio::fs::create_dir_all(out.parent().unwrap_or(&app.assets_dir)).await?;
-    let tmp = out.with_extension(format!("part.{ext}"));
+    let tmp = out.with_extension(format!("{}.part.{ext}", uuid::Uuid::new_v4()));
     let scale = format!("scale='min({max_side},iw)':'min({max_side},ih)':force_original_aspect_ratio=decrease");
     let args = ["-v", "error", "-nostdin", "-y", "-i", &asset.path, "-frames:v", "1", "-vf", &scale, "-q:v", "2"].map(OsStr::new);
     let Some(output) = media::run(app, Tool::Ffmpeg, args.into_iter().chain([tmp.as_os_str()])).await? else { return Ok(None) };
@@ -69,6 +69,15 @@ pub async fn fitted(app: &App, asset: &Asset, max_side: u32) -> Result<Option<(P
     }
     tokio::fs::rename(&tmp, &out).await?;
     Ok(Some((out, out_mime)))
+}
+
+/// Removes every fitted copy of an asset.
+pub fn remove_fitted(assets_dir: &Path, id: &str) {
+    let Ok(entries) = std::fs::read_dir(assets_dir.join("fitted")) else { return };
+    let prefix = format!("{id}-");
+    for entry in entries.flatten().filter(|e| e.file_name().to_string_lossy().starts_with(&prefix)) {
+        let _ = std::fs::remove_file(entry.path());
+    }
 }
 
 /// Whether the image's pixel format can carry transparency (palette images included).
