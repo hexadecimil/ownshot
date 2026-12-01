@@ -541,6 +541,14 @@ pub struct UploadAssetParams {
     pub provider: String,
 }
 
+#[derive(Deserialize, JsonSchema)]
+pub struct DeleteUploadsParams {
+    /// Provider key, e.g. "gemini".
+    pub provider: String,
+    /// Only these assets' stored files (list_uploads shows them); all of them when omitted.
+    pub asset_ids: Option<Vec<String>>,
+}
+
 #[derive(Serialize, JsonSchema)]
 pub struct Uploaded {
     /// The value to put into generation `input` (URL, data URI, provider file id, or input item).
@@ -1389,8 +1397,8 @@ pub async fn list_uploads(app: &App, p: ProviderParams) -> Result<StoredUploads>
     assets::list_uploads(app, &p.provider, &mut Trace::new()).await
 }
 
-pub async fn delete_uploads(app: &App, p: ProviderParams) -> Result<DeletedUploads> {
-    assets::delete_uploads(app, &p.provider, &mut Trace::new()).await
+pub async fn delete_uploads(app: &App, p: DeleteUploadsParams) -> Result<DeletedUploads> {
+    assets::delete_uploads(app, &p.provider, p.asset_ids.as_deref(), &mut Trace::new()).await
 }
 
 pub fn get_spec(app: &App, p: ProviderParams) -> Result<SpecText> {

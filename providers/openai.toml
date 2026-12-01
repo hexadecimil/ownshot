@@ -18,7 +18,7 @@ inputs are resized, so no `max_image_side` is set. Files a placeholder marks
 purpose `vision` as in the vision guide's file_id example, expiring after 48
 hours via `expires_after`) and become `{file_id}` items, reused until then;
 list_uploads and delete_uploads use GET /v1/files and DELETE /v1/files/{id}.
-That path follows the API reference and has not been run against the live API.
+Upload with purpose `vision`, an edit using the file_id, listing and DELETE were checked against the live API on 2026-12-01. Files carry no hash; their `filename` is the library file's, named by content hash.
 Stored files are kept until they expire or are deleted (not ZDR eligible).
 Retention per the your-data guide: the images endpoints keep no application
 state and have no `store` parameter; requests are kept up to 30 days for abuse

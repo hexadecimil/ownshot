@@ -1,5 +1,5 @@
 {
-  "source": "Files API reference: multipart POST /v1/files with purpose and expires_after; FileObject shape from the docs, values invented. Not run against the live API.",
+  "source": "Files API reference: multipart POST /v1/files with purpose and expires_after; FileObject shape from the docs, values invented; the live API answered the same shape on 2026-12-01.",
   "upload": {
     "file_name": "ref.jpg",
     "mime": "image/jpeg",

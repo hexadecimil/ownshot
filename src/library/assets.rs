@@ -469,8 +469,9 @@ pub async fn list_uploads(app: &App, provider: &str, trace: &mut Trace) -> Resul
     Ok(StoredUploads { provider: provider.to_owned(), uploads, provider_files })
 }
 
-/// Deletes at the provider every file this library stored there, expired or not, and forgets them.
-pub async fn delete_uploads(app: &App, provider: &str, trace: &mut Trace) -> Result<DeletedUploads> {
+/// Deletes at the provider the files this library stored there (all, or those of `only`), expired
+/// or not, and forgets them.
+pub async fn delete_uploads(app: &App, provider: &str, only: Option<&[String]>, trace: &mut Trace) -> Result<DeletedUploads> {
     let p = app.provider(provider)?;
     let upload = p.spec.hosted_upload().filter(|u| u.delete_url.is_some()).ok_or_else(|| {
         anyhow!("{provider}: its spec has no delete_url, so stored files cannot be deleted; they expire on their own")
@@ -480,7 +481,14 @@ pub async fn delete_uploads(app: &App, provider: &str, trace: &mut Trace) -> Res
         None => None,
     };
     let mut done = DeletedUploads { provider: provider.to_owned(), deleted: Vec::new(), already_gone: Vec::new(), failed: Vec::new() };
-    for (asset_id, reference, _) in stored_rows(app, provider, false)? {
+    let rows = stored_rows(app, provider, false)?;
+    if let Some(ids) = only
+        && let Some(missing) = ids.iter().find(|id| !rows.iter().any(|(a, ..)| a == *id))
+    {
+        bail!("{provider} keeps no file of asset {missing} from this library; list_uploads shows the stored ones");
+    }
+    let wanted = |id: &str| only.is_none_or(|ids| ids.iter().any(|i| i == id));
+    for (asset_id, reference, _) in rows.into_iter().filter(|(a, ..)| wanted(a)) {
         let Some(id) = p.stored_id(upload, &reference, false) else {
             done.failed.push(format!("{asset_id}: reference_id matches nothing in {reference}"));
             continue;

@@ -1064,7 +1064,7 @@ class Tour:
         check("remove_from_collection", lambda: mcp.call("remove_from_collection", {"collection": "proj", "asset_ids": [b["id"]]}))
         check("tool error is readable", lambda: refused(mcp, "get_asset", {"asset_id": "nope"}, "no asset"))
         check("list_uploads", lambda: need(mcp.call("list_uploads", {"provider": "kie"})["provider_files"] is None, "kie cannot list"))
-        check("delete_uploads needs delete_url", lambda: refused(mcp, "delete_uploads", {"provider": "kie"}, "delete_url"))
+        check("delete_uploads needs delete_url", lambda: refused(mcp, "delete_uploads", {"provider": "kie", "asset_ids": ["x"]}, "delete_url"))
 
         def doctor():
             levels = {c["name"]: c["level"] for c in mcp.call("doctor")["checks"]}

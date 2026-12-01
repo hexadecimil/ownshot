@@ -296,8 +296,8 @@ enum Command {
 enum UploadsCommand {
     /// What was uploaded, when it expires, and what the provider lists (size, expiry, hash).
     List { provider: String },
-    /// Delete at the provider every file this library uploaded there.
-    Delete { provider: String },
+    /// Delete at the provider the files this library stored there: all, or those of the given assets.
+    Delete { provider: String, asset_ids: Vec<String> },
 }
 
 #[derive(Subcommand)]
@@ -755,7 +755,10 @@ pub async fn run() -> Result<()> {
             print(&upload_asset(&app, UploadAssetParams { asset_id, provider }).await?)?;
         }
         Command::Uploads(UploadsCommand::List { provider }) => print(&list_uploads(&app, ProviderParams { provider }).await?)?,
-        Command::Uploads(UploadsCommand::Delete { provider }) => print(&delete_uploads(&app, ProviderParams { provider }).await?)?,
+        Command::Uploads(UploadsCommand::Delete { provider, asset_ids }) => {
+            let asset_ids = (!asset_ids.is_empty()).then_some(asset_ids);
+            print(&delete_uploads(&app, DeleteUploadsParams { provider, asset_ids }).await?)?;
+        }
         Command::Spec(SpecCommand::Show { provider }) => print(&get_spec(&app, ProviderParams { provider })?)?,
         Command::Spec(SpecCommand::Check { provider, file, model, input, vars }) => {
             let spec = file.map(|f| std::fs::read_to_string(&f).with_context(|| format!("cannot read {}", f.display())));

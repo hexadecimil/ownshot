@@ -428,8 +428,14 @@ async fn stored_uploads_are_checked_before_reuse_listed_and_deleted() {
     assert_eq!(seen.uploads(), 3, "a file the provider no longer lists is uploaded again, the other reused");
     assert_eq!(seen.input(1)["input"], json!([{ "uri": "/files/3-5b" }, { "uri": "/files/2-5b" }]));
 
-    let done = delete_uploads(&app, mock()).await.unwrap();
-    assert_eq!((done.deleted.len(), done.already_gone.len(), done.failed.len()), (2, 0, 0), "{done:?}");
+    let only = |ids: &[&str]| DeleteUploadsParams { provider: "mock".into(), asset_ids: Some(ids.iter().map(|s| s.to_string()).collect()) };
+    let err = error_of(delete_uploads(&app, only(&["nope"])).await);
+    assert!(err.contains("keeps no file of asset nope"), "{err}");
+    let one = delete_uploads(&app, only(&[b.id.as_str()])).await.unwrap();
+    assert_eq!(one.deleted, std::slice::from_ref(&b.id));
+    assert_eq!(*seen.stored.lock().unwrap(), ["/files/3-5b"], "only that asset's file is deleted");
+    let done = delete_uploads(&app, DeleteUploadsParams { provider: "mock".into(), asset_ids: None }).await.unwrap();
+    assert_eq!((done.deleted.len(), done.already_gone.len(), done.failed.len()), (1, 0, 0), "{done:?}");
     assert_eq!(*seen.stored.lock().unwrap(), Vec::<String>::new(), "only this library's files are deleted");
     assert!(list_uploads(&app, mock()).await.unwrap().uploads.is_empty());
 }
