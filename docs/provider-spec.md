@@ -256,9 +256,9 @@ outputs = ["/*/outputs/*/images/*[type=output]"]
 output_url = "/view?filename={{filename}}&subfolder={{subfolder}}&type={{type}}"
 ```
 Raw base64 goes into `outputs_base64 = ["/pointer"]`: the pointer may resolve to a
-string (typed by `output_mime`) or to an object such as `{data, mime_type}`,
-`{bytesBase64Encoded, mimeType}` or `{b64_json}`, whose MIME field wins over
-`output_mime`.
+string or to an object such as `{data, mime_type}`, `{bytesBase64Encoded, mimeType}`
+or `{b64_json}`. The type is the object's MIME field, else the one PNG, JPEG, WebP or
+GIF bytes declare, else `output_mime`.
 
 ## `[upload]` (optional)
 

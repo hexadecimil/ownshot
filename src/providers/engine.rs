@@ -682,7 +682,8 @@ impl Provider {
                     let data = STANDARD
                         .decode(b64.trim())
                         .with_context(|| format!("{}: invalid base64 at outputs_base64 `{pointer}`", self.at(name)))?;
-                    let mime = mime.map(str::to_owned).or_else(|| step.output_mime.clone());
+                    let sniffed = || sniff_image(&data).map(str::to_owned);
+                    let mime = mime.map(str::to_owned).or_else(sniffed).or_else(|| step.output_mime.clone());
                     found.push(Output::Inline { data, mime });
                 }
             }
@@ -693,6 +694,18 @@ impl Provider {
             Output::Inline { .. } => true,
         });
         Ok(found)
+    }
+}
+
+/// The image type the first bytes declare, for base64 outputs that carry no MIME field
+/// (e.g. OpenAI's `b64_json`, whose format follows `output_format`).
+fn sniff_image(data: &[u8]) -> Option<&'static str> {
+    match data {
+        [0x89, b'P', b'N', b'G', ..] => Some("image/png"),
+        [0xFF, 0xD8, 0xFF, ..] => Some("image/jpeg"),
+        [b'R', b'I', b'F', b'F', _, _, _, _, b'W', b'E', b'B', b'P', ..] => Some("image/webp"),
+        [b'G', b'I', b'F', b'8', ..] => Some("image/gif"),
+        _ => None,
     }
 }
 
@@ -1069,6 +1082,14 @@ outputs = ["/out"]
         let vars = p.submit("sync/img", &json!({ "prompt": "cat" }), &mut trace).await.unwrap();
         let TaskState::Done { outputs, .. } = p.poll(&vars, &mut trace).await.unwrap() else { panic!("expected done") };
         assert!(matches!(&outputs[..], [Output::Inline { data, mime: Some(m) }] if data == b"hi" && m == "image/png"));
+    }
+
+    #[test]
+    fn base64_outputs_without_mime_are_sniffed() {
+        assert_eq!(sniff_image(&[0xFF, 0xD8, 0xFF, 0xE0, 0]), Some("image/jpeg"));
+        assert_eq!(sniff_image(b"RIFF\x10\0\0\0WEBPVP8 "), Some("image/webp"));
+        assert_eq!(sniff_image(b"\x89PNG\r\n"), Some("image/png"));
+        assert_eq!(sniff_image(b"hi"), None, "unknown bytes fall back to output_mime");
     }
 
     #[test]

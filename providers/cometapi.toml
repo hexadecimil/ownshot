@@ -24,8 +24,8 @@ mapped.
 Envelope `code` 0/"success" = accepted on Kling endpoints.
 Images: POST /v1/images/generations is synchronous (do not set `async` or
 `stream`); results are `data[].url` or raw `data[].b64_json` (gpt-image
-always returns base64, with no MIME field: labelled image/png, the gpt-image
-default, so set `output_format` only to png). Routed by gpt-image, dall-e,
+always returns base64, with no MIME field: the type is read from the bytes,
+so any `output_format` works). Routed by gpt-image, dall-e,
 doubao-seedream globs or the `image:` prefix. Gemini (generateContent),
 Midjourney (/mj), FLUX (/flux/v1) and Replicate image routes use separate
 shapes and are not wired.
