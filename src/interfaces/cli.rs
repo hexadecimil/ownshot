@@ -244,6 +244,9 @@ enum Command {
         #[arg(long)]
         provider: String,
     },
+    /// List or delete the files a provider keeps from this library's uploads (e.g. Gemini Files API copies).
+    #[command(subcommand)]
+    Uploads(UploadsCommand),
     /// Read, check, save or reset provider specs.
     #[command(subcommand)]
     Spec(SpecCommand),
@@ -287,6 +290,14 @@ enum Command {
         #[arg(long, global = true)]
         role: Option<String>,
     },
+}
+
+#[derive(Subcommand)]
+enum UploadsCommand {
+    /// What was uploaded, when it expires, and what the provider lists (size, expiry, hash).
+    List { provider: String },
+    /// Delete at the provider every file this library uploaded there.
+    Delete { provider: String },
 }
 
 #[derive(Subcommand)]
@@ -743,6 +754,8 @@ pub async fn run() -> Result<()> {
         Command::Upload { asset_id, provider } => {
             print(&upload_asset(&app, UploadAssetParams { asset_id, provider }).await?)?;
         }
+        Command::Uploads(UploadsCommand::List { provider }) => print(&list_uploads(&app, ProviderParams { provider }).await?)?,
+        Command::Uploads(UploadsCommand::Delete { provider }) => print(&delete_uploads(&app, ProviderParams { provider }).await?)?,
         Command::Spec(SpecCommand::Show { provider }) => print(&get_spec(&app, ProviderParams { provider })?)?,
         Command::Spec(SpecCommand::Check { provider, file, model, input, vars }) => {
             let spec = file.map(|f| std::fs::read_to_string(&f).with_context(|| format!("cannot read {}", f.display())));

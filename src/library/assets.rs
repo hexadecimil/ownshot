@@ -1,5 +1,5 @@
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     path::{Path, PathBuf},
 };
 
@@ -325,32 +325,55 @@ pub async fn upload_all(app: &App, ids: &[String], provider: &str, trace: &mut T
         },
         _ => (main, String::new()),
     };
+    let mut reused = if upload.kind.is_hosted() { reusable(app, &p, upload, &files, trace).await? } else { HashMap::new() };
     let mut uploaded = HashMap::new();
     for file in files {
-        let value = upload_one(app, &p, upload, &file, trace)
-            .await
-            .with_context(|| format!("resolving {{{{asset:{}}}}} for {provider}{why}", file.id))?;
+        let value = match reused.remove(&file.id) {
+            Some(value) => value,
+            None => upload_one(app, &p, upload, &file, trace)
+                .await
+                .with_context(|| format!("resolving {{{{asset:{}}}}} for {provider}{why}", file.id))?,
+        };
         uploaded.insert(file.id, value);
     }
     Ok(uploaded)
 }
 
-async fn upload_one(app: &App, p: &Provider, upload: &Upload, file: &Source, trace: &mut Trace) -> Result<Value> {
-    let provider = p.spec.key.as_str();
-    if upload.kind.is_hosted() {
-        let cached: Option<String> = app
-            .db
-            .conn()
-            .query_row(
-                "SELECT reference FROM uploads WHERE asset_id = ?1 AND provider = ?2 AND expires_at > ?3",
-                params![file.id, provider, now() + UPLOAD_MARGIN_SECS],
-                |r| r.get(0),
-            )
-            .optional()?;
-        if let Some(value) = cached.and_then(|c| serde_json::from_str(&c).ok()) {
-            return Ok(value);
+/// Unexpired uploads of these files, without those the provider no longer lists (when it can list).
+async fn reusable(app: &App, p: &Provider, upload: &Upload, files: &[Source], trace: &mut Trace) -> Result<HashMap<String, Value>> {
+    let mut found = HashMap::new();
+    {
+        let conn = app.db.conn();
+        let mut stmt = conn.prepare("SELECT reference FROM uploads WHERE asset_id = ?1 AND provider = ?2 AND expires_at > ?3")?;
+        for f in files {
+            let cached: Option<String> = stmt.query_row(params![f.id, p.spec.key, now() + UPLOAD_MARGIN_SECS], |r| r.get(0)).optional()?;
+            if let Some(value) = cached.and_then(|c| serde_json::from_str(&c).ok()) {
+                found.insert(f.id.clone(), value);
+            }
         }
     }
+    if found.is_empty() || upload.list_url.is_none() {
+        return Ok(found);
+    }
+    let present = match listed_urls(p, upload, trace).await {
+        Ok(urls) => urls,
+        Err(e) => {
+            tracing::warn!(provider = %p.spec.key, "reusing uploads without checking they are still stored: {e:#}");
+            return Ok(found);
+        }
+    };
+    found.retain(|_, reference| p.file_url(upload, reference).ok().flatten().is_some_and(|u| present.contains(&u)));
+    Ok(found)
+}
+
+/// The `delete_url` of every file the provider lists: equal URLs mean the same file.
+async fn listed_urls(p: &Provider, upload: &Upload, trace: &mut Trace) -> Result<HashSet<String>> {
+    let files = p.list_files(upload, trace).await?;
+    files.iter().filter_map(|f| p.file_url(upload, f).transpose()).collect()
+}
+
+async fn upload_one(app: &App, p: &Provider, upload: &Upload, file: &Source, trace: &mut Trace) -> Result<Value> {
+    let provider = p.spec.key.as_str();
     let bytes = tokio::fs::read(&file.path).await.with_context(|| format!("cannot read {}", file.path.display()))?;
     let name = file.path.file_name().and_then(|n| n.to_str()).unwrap_or(&file.id);
     let value = p.upload(upload, bytes, name, file.mime.as_deref(), trace).await?;
@@ -362,6 +385,115 @@ async fn upload_one(app: &App, p: &Provider, upload: &Upload, file: &Source, tra
         )?;
     }
     Ok(value)
+}
+
+/// Files a provider keeps for this library: what was uploaded and, when the spec can list them,
+/// what the provider actually holds.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct StoredUploads {
+    pub provider: String,
+    /// Uploads this library made that have not expired, latest expiry first.
+    pub uploads: Vec<StoredUpload>,
+    /// Every file the provider lists (first page), including files uploaded by other tools with
+    /// the same key; null when the spec cannot list them.
+    pub provider_files: Option<Vec<ProviderFile>>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct StoredUpload {
+    pub asset_id: String,
+    /// What generation input received for this asset.
+    pub reference: Value,
+    /// Unix seconds; the provider deletes the file then.
+    pub expires_at: i64,
+    /// Whether the provider still lists it; null when the spec cannot list.
+    pub listed: Option<bool>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ProviderFile {
+    /// The library asset this file holds, when this library uploaded it.
+    pub asset_id: Option<String>,
+    /// The provider's description of the file, e.g. name, size, expiry and hash.
+    pub file: Value,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct DeletedUploads {
+    pub provider: String,
+    /// Assets whose stored copy was deleted at the provider.
+    pub deleted: Vec<String>,
+    /// Assets whose copy the provider no longer had (expired or deleted elsewhere).
+    pub already_gone: Vec<String>,
+    /// Copies that could not be deleted, with the reason; they stay recorded.
+    pub failed: Vec<String>,
+}
+
+pub async fn list_uploads(app: &App, provider: &str, trace: &mut Trace) -> Result<StoredUploads> {
+    let p = app.provider(provider)?;
+    let upload = p.spec.hosted_upload();
+    let files = match upload.filter(|u| u.list_url.is_some()) {
+        Some(u) => Some(p.list_files(u, trace).await?),
+        None => None,
+    };
+    let url = |v: &Value| upload.and_then(|u| p.file_url(u, v).ok().flatten());
+    let listed: Option<HashSet<String>> = files.as_ref().map(|files| files.iter().filter_map(url).collect());
+    let uploads: Vec<StoredUpload> = stored_rows(app, provider, true)?
+        .into_iter()
+        .map(|(asset_id, reference, expires_at)| {
+            let listed = listed.as_ref().map(|l| url(&reference).is_some_and(|u| l.contains(&u)));
+            StoredUpload { asset_id, reference, expires_at, listed }
+        })
+        .collect();
+    let ours: HashMap<String, String> = uploads.iter().filter_map(|s| Some((url(&s.reference)?, s.asset_id.clone()))).collect();
+    let provider_files = files.map(|files| {
+        let asset = |f: &Value| url(f).and_then(|u| ours.get(&u).cloned());
+        files.into_iter().map(|file| ProviderFile { asset_id: asset(&file), file }).collect()
+    });
+    Ok(StoredUploads { provider: provider.to_owned(), uploads, provider_files })
+}
+
+/// Deletes at the provider every file this library uploaded there, expired or not, and forgets them.
+pub async fn delete_uploads(app: &App, provider: &str, trace: &mut Trace) -> Result<DeletedUploads> {
+    let p = app.provider(provider)?;
+    let upload = p.spec.hosted_upload().filter(|u| u.delete_url.is_some()).ok_or_else(|| {
+        anyhow::anyhow!("{provider}: the spec's upload has no delete_url, so stored files cannot be deleted; they expire on their own")
+    })?;
+    let present = match upload.list_url {
+        Some(_) => Some(listed_urls(&p, upload, trace).await?),
+        None => None,
+    };
+    let mut done = DeletedUploads { provider: provider.to_owned(), deleted: Vec::new(), already_gone: Vec::new(), failed: Vec::new() };
+    for (asset_id, reference, _) in stored_rows(app, provider, false)? {
+        let Some(url) = p.file_url(upload, &reference)? else {
+            done.failed.push(format!("{asset_id}: its reference {reference} has no fields for delete_url"));
+            continue;
+        };
+        if present.as_ref().is_some_and(|listed| !listed.contains(&url)) {
+            done.already_gone.push(asset_id.clone());
+        } else if let Err(e) = p.delete_file(upload, &url, trace).await {
+            done.failed.push(format!("{asset_id}: {e:#}"));
+            continue;
+        } else {
+            done.deleted.push(asset_id.clone());
+        }
+        app.db.conn().execute("DELETE FROM uploads WHERE asset_id = ?1 AND provider = ?2", params![asset_id, provider])?;
+    }
+    Ok(done)
+}
+
+/// `(asset_id, reference, expires_at)` of the provider's upload rows, latest expiry first.
+fn stored_rows(app: &App, provider: &str, live_only: bool) -> Result<Vec<(String, Value, i64)>> {
+    let conn = app.db.conn();
+    let sql = "SELECT asset_id, reference, expires_at FROM uploads WHERE provider = ?1 AND expires_at > ?2 ORDER BY expires_at DESC";
+    let since = if live_only { now() } else { i64::MIN };
+    let mut stmt = conn.prepare(sql)?;
+    let rows = stmt.query_map(params![provider, since], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?)))?;
+    rows.map(|r| {
+        let (id, reference, expires) = r?;
+        Ok((id, serde_json::from_str(&reference).unwrap_or(Value::String(reference)), expires))
+    })
+    .collect()
 }
 
 /// The file sent for an asset: the library file, or its copy fitted to `max_side`.

@@ -453,6 +453,36 @@ impl Provider {
         Ok(Request { method, url, headers, body, payload, auth: true })
     }
 
+    /// The files the provider keeps for `upload`, read from its `list_url` (one page).
+    pub async fn list_files(&self, upload: &Upload, trace: &mut Trace) -> Result<Vec<Value>> {
+        let name = format!("{}.list", self.spec.upload_name(upload));
+        let (Some(url), Some(items)) = (&upload.list_url, &upload.list_items) else {
+            bail!("{}: no list_url, so stored files cannot be listed", self.at(&name));
+        };
+        let step = Step { url: url.clone(), ..Step::default() };
+        let req = self.prepare(&name, &step, "GET", &self.ctx(&Map::new(), &Value::Null, self.mode()))?;
+        Ok(self.round_trip(&name, &self.auth, req, true, trace).await?.all(items))
+    }
+
+    /// Where one stored file is deleted: `delete_url` rendered over its fields; None when the spec
+    /// has no `delete_url` or the file is not an object.
+    pub fn file_url(&self, upload: &Upload, file: &Value) -> Result<Option<String>> {
+        let (Some(template), Value::Object(fields)) = (&upload.delete_url, file) else { return Ok(None) };
+        let at = self.at(self.spec.upload_name(upload));
+        let url = render_str(template, &self.ctx(fields, &Value::Null, self.mode()))
+            .with_context(|| format!("{at}: rendering delete_url over {file}"))?;
+        Ok(Some(url))
+    }
+
+    /// Deletes the stored file at `url` (from `file_url`).
+    pub async fn delete_file(&self, upload: &Upload, url: &str, trace: &mut Trace) -> Result<()> {
+        let name = format!("{}.delete", self.spec.upload_name(upload));
+        let step = Step { method: Some("DELETE".into()), url: url.to_owned(), ..Step::default() };
+        let req = self.prepare(&name, &step, "DELETE", &self.ctx(&Map::new(), &Value::Null, self.mode()))?;
+        self.round_trip(&name, &self.auth, req, false, trace).await?;
+        Ok(())
+    }
+
     /// GET for an output file, authenticated when the spec says files need the API key.
     pub async fn download(&self, url: &str, auth: bool) -> Result<reqwest::Response> {
         let Transport::Http(http) = &self.transport else { bail!("downloads are not replayed") };

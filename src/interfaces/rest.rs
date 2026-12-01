@@ -19,7 +19,7 @@ use crate::{
     app::{App, NotFound},
     interfaces::mcp,
     jobs::{Job, Retry, SaveTo, batches::Batch, preflight::{Doctor, DoctorParams, Preflight}},
-    library::{assets::{self, Asset}, collections::Collection, lineage::Lineage, media::Edited, provenance::Imported, references::Reference},
+    library::{assets::{self, Asset, DeletedUploads, StoredUploads}, collections::Collection, lineage::Lineage, media::Edited, provenance::Imported, references::Reference},
     pricing::{budgets::Budget, costs::Estimate},
     templates::{prompts::PromptText, recipes::{Recipe, Snippet}},
 };
@@ -38,6 +38,7 @@ pub fn router(app: App, token: Option<String>) -> Router {
         .route("/v1/providers/{key}", get(get_provider))
         .route("/v1/providers/{key}/spec", get(get_spec).delete(reset_spec))
         .route("/v1/providers/{key}/test_key", post(test_key))
+        .route("/v1/providers/{key}/uploads", get(list_uploads).delete(delete_uploads))
         .route("/v1/keys", get(list_keys))
         .route("/v1/specs", put(save_spec))
         .route("/v1/specs/check", post(check_spec))
@@ -146,6 +147,8 @@ handlers! {
     reset_spec(ProviderParams { provider }) -> SpecReset;
     list_keys() -> Keys;
     test_key(ProviderParams { provider }).await -> KeyTest;
+    list_uploads(ProviderParams { provider }).await -> StoredUploads;
+    delete_uploads(ProviderParams { provider }).await -> DeletedUploads;
     check_spec(Json(p): CheckSpecParams).await -> SpecCheck;
     save_spec(Json(p): SaveSpecParams).await -> SpecSaved;
     list_jobs(Query(p): ListJobsParams) -> Jobs;

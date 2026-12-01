@@ -221,6 +221,12 @@ pub struct Upload {
     /// `fallback` instead.
     pub max_request_bytes: Option<u64>,
     pub fallback: Option<Box<Upload>>,
+    /// Hosted types: a GET listing the files the provider keeps, and the pointer to them.
+    pub list_url: Option<String>,
+    pub list_items: Option<String>,
+    /// Hosted types: the URL a DELETE removes one stored file at, a template over that file's
+    /// fields (a listed file's or an object `reference`'s); equal URLs mean the same file.
+    pub delete_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -382,6 +388,11 @@ impl Spec {
         [("upload", main), ("upload.fallback", fallback)].into_iter().filter_map(|(name, u)| Some((name, u?)))
     }
 
+    /// The table that leaves files stored at the provider: `[upload]` or its fallback.
+    pub fn hosted_upload(&self) -> Option<&Upload> {
+        self.uploads().map(|(_, u)| u).find(|u| u.kind.is_hosted())
+    }
+
     /// `upload` or `upload.fallback`: which of the spec's tables `u` is.
     pub fn upload_name(&self, u: &Upload) -> &'static str {
         self.uploads().find(|(_, x)| std::ptr::eq(*x, u)).map_or("upload", |(name, _)| name)
@@ -489,7 +500,12 @@ impl Spec {
             pointers.extend(e.message.iter().map(|p| ("[errors].message".to_owned(), p.as_str())));
         }
         for (name, u) in self.uploads() {
-            let fields = present([("result", &u.result), ("put_headers", &u.put_headers), ("form_fields", &u.form_fields)]);
+            let fields = present([
+                ("result", &u.result),
+                ("put_headers", &u.put_headers),
+                ("form_fields", &u.form_fields),
+                ("list_items", &u.list_items),
+            ]);
             pointers.extend(fields.map(|(field, p)| (format!("[{name}].{field}"), p)));
             pointers.extend(u.capture.iter().map(|(var, p)| (format!("[{name}].capture.{var}"), p.as_str())));
         }
@@ -529,6 +545,8 @@ impl Spec {
             let ok = |v: &str| UPLOAD_VARS.contains(&v) || (result && v == "result");
             let why = if result { "is not an upload variable or `result`" } else { "is not an upload variable (inline has no `result`)" };
             check_vars(&format!("[{name}].reference"), &found, ok, why)?;
+            let found: Vec<&str> = u.list_url.iter().map(String::as_str).collect();
+            check_vars(&format!("[{name}].list_url"), &found, env, "is not available in list_url (only env.*)")?;
         }
         Ok(())
     }
@@ -580,6 +598,10 @@ fn check_vars(table: &str, templates: &[&str], ok: impl Fn(&str) -> bool, why: &
 fn validate_upload(name: &str, u: &Upload) -> Result<()> {
     let kind = u.kind.as_str();
     ensure!(
+        u.list_url.is_some() == u.list_items.is_some() && (u.kind.is_hosted() || u.delete_url.is_none()),
+        "[{name}]: list_url and list_items go together, and listing or deleting stored files is for hosted types"
+    );
+    ensure!(
         u.complete.is_none() || matches!(u.kind, UploadKind::Put | UploadKind::PostForm),
         "[{name}]: complete is only for put and post_form"
     );
@@ -597,7 +619,9 @@ fn validate_upload(name: &str, u: &Upload) -> Result<()> {
                 && u.file_field.is_none()
                 && u.put_headers.is_none()
                 && u.form_fields.is_none()
-                && u.ttl_secs.is_none(),
+                && u.ttl_secs.is_none()
+                && u.list_url.is_none()
+                && u.delete_url.is_none(),
             "[{name}]: inline sends no request: set `reference`, the value placed in input \
              (e.g. {{ data = \"{{{{base64}}}}\", mime_type = \"{{{{mime}}}}\" }}), and optionally usage, \
              max_image_side, max_request_bytes + fallback"

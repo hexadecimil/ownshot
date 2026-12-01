@@ -288,6 +288,13 @@ base64-encoded, would exceed `max_request_bytes`, they all go through the fallba
 upload (`multipart`, `json`, `raw`, `put` or `post_form` with `url`) with its own `result`,
 `ttl_secs` and `reference`. `max_image_side` applies to it too.
 
+`list_url` + `list_items` and `delete_url` (hosted types, optional) let `list_uploads` and
+`delete_uploads` manage the files the provider keeps: `list_url` is a GET (one page) and
+`list_items` the pointer to its files, e.g. `/files/*`; `delete_url` is where a DELETE removes
+one file, a template over that file's fields (a listed file's or an object `reference`'s), e.g.
+`{{uri}}`. Two files with the same `delete_url` are the same file: with a list, a cached upload
+the provider no longer lists is uploaded again instead of reused.
+
 `usage` (any type) tells agents where the returned reference goes when it is not
 a plain URL, e.g. Luma's `{"file_id": …}`; `upload_asset` returns it.
 

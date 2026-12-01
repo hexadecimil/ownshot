@@ -15,7 +15,7 @@ use crate::{
     api::{self, *},
     app::App,
     jobs::{Job, batches::Batch, preflight::{Doctor, DoctorParams, Preflight}},
-    library::{assets::Asset, collections::{Collection, Export}, lineage::Lineage, media::Edited, provenance::Imported, references::Reference},
+    library::{assets::{Asset, DeletedUploads, StoredUploads}, collections::{Collection, Export}, lineage::Lineage, media::Edited, provenance::Imported, references::Reference},
     pricing::{budgets::Budget, costs::Estimate},
     templates::recipes::{Recipe, Snippet},
 };
@@ -258,6 +258,13 @@ tools! {
     upload_asset(p: UploadAssetParams).await -> Uploaded:
         "Upload a library asset to a provider; returns the reference (URL, file id, data URI or input item) and where to put it in generate input. \
         Usually not needed: \"{{asset:<id>}}\" in generate input does this automatically.";
+    list_uploads(p: ProviderParams).await -> StoredUploads:
+        "Files a provider keeps from this library's uploads (e.g. Gemini Files API copies, kept 48 hours): asset, \
+        reference, expiry, and, when the provider can list its files, whether each is still there plus every file it \
+        lists with its size, expiry and hash.";
+    delete_uploads(p: ProviderParams).await -> DeletedUploads:
+        "Delete at the provider every file this library uploaded there, e.g. at the end of a session, so no copy \
+        stays until it expires. Library files are not touched; the next generation uploads them again.";
     get_asset(p: AssetParams).await -> Asset:
         "Metadata and local path of one asset.";
     update_asset(p: UpdateAssetParams) -> Asset:

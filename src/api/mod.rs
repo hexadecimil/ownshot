@@ -16,7 +16,7 @@ use crate::{
     app::{App, NotFound, default_home},
     config::{self, KEYCHAIN_PREFIX},
     jobs::{self, Job, Retry, SaveTo, batches::{self, Batch}, failures::ErrorKind, preflight::{self, Doctor, DoctorParams, Preflight}, reuse, stats::{self, ModelStats}},
-    library::{assets::{self, Asset, ReviewFilter, ReviewStatus}, collections::{self, Collection, Export}, embeddings::{self, Similar}, lineage::{self, Lineage}, media::{self, Edited, FrameAt, Op, ReframeMode}, provenance::Imported, references::{self, Kind, Reference}},
+    library::{assets::{self, Asset, DeletedUploads, ReviewFilter, ReviewStatus, StoredUploads}, collections::{self, Collection, Export}, embeddings::{self, Similar}, lineage::{self, Lineage}, media::{self, Edited, FrameAt, Op, ReframeMode}, provenance::Imported, references::{self, Kind, Reference}},
     pricing::{budgets::{self, Budget}, catalog::{self, PriceRow}, costs::{self, Estimate, StepEstimate}},
     providers::{Origin, Provider, Registry, SpecProblem, builtin_spec, exchange::{Exchange, Trace}, fixtures::{self, Fixture, FixtureResult}, oauth, spec::{AuthKind, Spec}},
     templates::{prompts::{self, PromptInfo, PromptText}, recipes::{self, Recipe, Snippet, Step, Variable}},
@@ -1383,6 +1383,14 @@ pub async fn upload_asset(app: &App, p: UploadAssetParams) -> Result<Uploaded> {
         "Put `reference` into the input field the model documents for reference media (e.g. image_url, image_urls).".into()
     });
     Ok(Uploaded { reference, kind: kind.into(), usage })
+}
+
+pub async fn list_uploads(app: &App, p: ProviderParams) -> Result<StoredUploads> {
+    assets::list_uploads(app, &p.provider, &mut Trace::new()).await
+}
+
+pub async fn delete_uploads(app: &App, p: ProviderParams) -> Result<DeletedUploads> {
+    assets::delete_uploads(app, &p.provider, &mut Trace::new()).await
 }
 
 pub fn get_spec(app: &App, p: ProviderParams) -> Result<SpecText> {

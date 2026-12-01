@@ -188,6 +188,8 @@ fn mock_spec(key: &str, base: &str) -> String {
 struct Seen {
     uploads: Arc<AtomicUsize>,
     submits: Arc<Mutex<Vec<Value>>>,
+    /// Files kept by the mock's /files store, by uri.
+    stored: Arc<Mutex<Vec<String>>>,
 }
 
 impl Seen {
@@ -223,7 +225,21 @@ async fn mock_api(seen: Seen) -> String {
             "/files",
             post(|State(s): State<Seen>, body: axum::body::Bytes| async move {
                 let n = s.uploads.fetch_add(1, Ordering::SeqCst) + 1;
-                Json(json!({ "file": { "uri": format!("https://files.test/{n}-{}b", body.len()) } }))
+                let uri = format!("/files/{n}-{}b", body.len());
+                s.stored.lock().unwrap().push(uri.clone());
+                Json(json!({ "file": { "uri": uri } }))
+            })
+            .get(|State(s): State<Seen>| async move {
+                let mut files: Vec<Value> = s.stored.lock().unwrap().iter().map(|u| json!({ "uri": u, "sha256Hash": "aGFzaA==" })).collect();
+                files.push(json!({ "uri": "/files/other-tool" }));
+                Json(json!({ "files": files }))
+            }),
+        )
+        .route(
+            "/files/{name}",
+            axum::routing::delete(|State(s): State<Seen>, axum::extract::Path(name): axum::extract::Path<String>| async move {
+                s.stored.lock().unwrap().retain(|u| *u != format!("/files/{name}"));
+                Json(json!({}))
             }),
         )
         .with_state(seen);
@@ -350,13 +366,42 @@ async fn inline_files_over_max_request_bytes_all_go_through_the_fallback() {
 
     let both = json!({ "input": [placeholder("asset", &small.id), placeholder("asset", &big.id)] });
     generate(&app, params(both.clone(), None)).await.unwrap();
-    let uris = json!([
-        { "uri": "https://files.test/1-5b", "mime_type": "image/png" },
-        { "uri": "https://files.test/2-30b", "mime_type": "image/png" },
-    ]);
+    let uris = json!([{ "uri": "/files/1-5b", "mime_type": "image/png" }, { "uri": "/files/2-30b", "mime_type": "image/png" }]);
     assert_eq!(seen.input(1)["input"], uris, "48 base64 bytes are over 40: every file of the job is uploaded");
     generate(&app, GenerateParams { reuse: Some(false), ..params(both, None) }).await.unwrap();
     assert_eq!((seen.uploads(), &seen.input(2)["input"]), (2, &uris), "hosted uploads are reused until they expire");
+}
+
+#[tokio::test]
+async fn stored_uploads_are_checked_before_reuse_listed_and_deleted() {
+    let (app, seen, home) = mock_app().await;
+    let upload = "[upload]\ntype = \"inline\"\nmax_request_bytes = 0\nreference = { data = \"{{base64}}\" }\n\
+                  [upload.fallback]\ntype = \"raw\"\nurl = \"/files\"\nresult = \"/file/uri\"\nttl_secs = 7200\n\
+                  reference = { uri = \"{{result}}\" }\nlist_url = \"/files\"\nlist_items = \"/files/*\"\ndelete_url = \"{{uri}}\"\n";
+    let spec = mock_spec("mock", &app.find_provider("mock").unwrap().spec.base_url);
+    save_spec(&app, SaveSpecParams { spec: format!("{}{upload}", &spec[..spec.find("[upload]").unwrap()]) }).await.unwrap();
+    let (a, b) = (import(&app, &home, "a.png").await, import(&app, &home, "b.png").await);
+    let input = json!({ "input": [placeholder("asset", &a.id), placeholder("asset", &b.id)] });
+    let again = || GenerateParams { reuse: Some(false), ..params(input.clone(), None) };
+    generate(&app, again()).await.unwrap();
+    assert_eq!(seen.uploads(), 2);
+
+    let mock = || ProviderParams { provider: "mock".into() };
+    let listed = list_uploads(&app, mock()).await.unwrap();
+    assert_eq!(listed.uploads.iter().map(|u| u.listed).collect::<Vec<_>>(), [Some(true), Some(true)]);
+    let files = listed.provider_files.unwrap();
+    let owners: Vec<_> = files.iter().map(|f| (f.file["uri"].as_str().unwrap(), f.asset_id.as_deref())).collect();
+    assert_eq!(owners, [("/files/1-5b", Some(a.id.as_str())), ("/files/2-5b", Some(b.id.as_str())), ("/files/other-tool", None)]);
+
+    seen.stored.lock().unwrap().retain(|u| u != "/files/1-5b");
+    generate(&app, again()).await.unwrap();
+    assert_eq!(seen.uploads(), 3, "a file the provider no longer lists is uploaded again, the other reused");
+    assert_eq!(seen.input(1)["input"], json!([{ "uri": "/files/3-5b" }, { "uri": "/files/2-5b" }]));
+
+    let done = delete_uploads(&app, mock()).await.unwrap();
+    assert_eq!((done.deleted.len(), done.already_gone.len(), done.failed.len()), (2, 0, 0), "{done:?}");
+    assert_eq!(*seen.stored.lock().unwrap(), Vec::<String>::new(), "only this library's files are deleted");
+    assert!(list_uploads(&app, mock()).await.unwrap().uploads.is_empty());
 }
 
 #[tokio::test]

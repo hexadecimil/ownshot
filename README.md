@@ -500,6 +500,8 @@ The same operations exist as MCP tools, REST endpoints and CLI commands. They ar
 | `update_asset` | `PATCH /v1/assets/{id}` `{tags, description}` | edit tags and description |
 | `delete_asset` | `DELETE /v1/assets/{id}` | remove the file and its entry |
 | `upload_asset` | `POST /v1/assets/{id}/upload` `{provider}` | upload by hand; returns the reference and where it goes in `input` |
+| `list_uploads` | `GET /v1/providers/{key}/uploads` | files a provider keeps from this library's uploads, and what it lists (size, expiry, hash) |
+| `delete_uploads` | `DELETE /v1/providers/{key}/uploads` | delete those files at the provider now instead of waiting for them to expire |
 | `review_asset` | `POST /v1/review` `{asset_ids, status, rating, notes}` | approve, reject, rate 1–5 |
 | `get_lineage` | `GET /v1/assets/{id}/lineage` | ancestors and descendants with the job of each step |
 | `get_stats` | `GET /v1/stats?provider=&model=&collection=` | per provider+model: done/failed share, failure kinds, rating, approvals, cost, seconds |
