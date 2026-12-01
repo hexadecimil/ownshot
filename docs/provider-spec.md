@@ -281,6 +281,12 @@ and `file_url` need not be captured.
 `usage` (any type) tells agents where the returned reference goes when it is not
 a plain URL, e.g. Luma's `{"file_id": …}`; `upload_asset` returns it.
 
+`max_image_side` (any type, optional) scales larger images down to fit that many
+pixels on their longest side before upload, as JPEG (PNG when the image may be
+transparent); the library file is not changed. Set it for providers whose models
+see no more than that, to keep requests small without losing anything the model sees.
+Needs ffmpeg; without it the original is sent.
+
 `ttl_secs` (any type but `data_uri` and `inline`) is how long the returned URL or id stays
 usable. `{{asset:…}}` / `{{ref:…}}` placeholders and `upload_asset` reuse an
 upload until one hour before it expires; without `ttl_secs` they assume 24 hours,

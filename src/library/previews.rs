@@ -1,4 +1,5 @@
-//! Preview images: a scaled JPEG of an image, or the first frame of a video, made with ffmpeg.
+//! Smaller copies made with ffmpeg: previews (a scaled JPEG of an image, or the first frame of a
+//! video) and fitted images, the copy sent to providers that see no more than a given size.
 
 use std::{
     ffi::OsStr,
@@ -40,6 +41,43 @@ pub async fn ensure(app: &App, asset: &Asset) -> Result<Option<PathBuf>> {
     }
     tokio::fs::rename(&tmp, &out).await?;
     Ok(Some(out))
+}
+
+/// The image scaled down to fit `max_side` pixels, as JPEG (PNG when it may be transparent), made
+/// once and kept under `assets/fitted/`. None when the asset is not an image, already fits, has no
+/// known size, or ffmpeg is not installed.
+pub async fn fitted(app: &App, asset: &Asset, max_side: u32) -> Result<Option<(PathBuf, &'static str)>> {
+    let Some(mime) = asset.mime.as_deref().filter(|m| m.starts_with("image/")) else { return Ok(None) };
+    let (Some(w), Some(h)) = (asset.width, asset.height) else { return Ok(None) };
+    if w.max(h) <= i64::from(max_side) {
+        return Ok(None);
+    }
+    let alpha = mime != "image/jpeg" && has_alpha(app, Path::new(&asset.path)).await?;
+    let (ext, out_mime) = if alpha { ("png", "image/png") } else { ("jpg", "image/jpeg") };
+    let out = app.assets_dir.join("fitted").join(format!("{}-{max_side}.{ext}", asset.id));
+    if out.exists() {
+        return Ok(Some((out, out_mime)));
+    }
+    tokio::fs::create_dir_all(out.parent().unwrap_or(&app.assets_dir)).await?;
+    let tmp = out.with_extension(format!("part.{ext}"));
+    let scale = format!("scale='min({max_side},iw)':'min({max_side},ih)':force_original_aspect_ratio=decrease");
+    let args = ["-v", "error", "-nostdin", "-y", "-i", &asset.path, "-frames:v", "1", "-vf", &scale, "-q:v", "2"].map(OsStr::new);
+    let Some(output) = media::run(app, Tool::Ffmpeg, args.into_iter().chain([tmp.as_os_str()])).await? else { return Ok(None) };
+    if !output.status.success() {
+        let _ = tokio::fs::remove_file(&tmp).await;
+        bail!("ffmpeg could not scale {}: {}", asset.path, String::from_utf8_lossy(&output.stderr).trim());
+    }
+    tokio::fs::rename(&tmp, &out).await?;
+    Ok(Some((out, out_mime)))
+}
+
+/// Whether the image's pixel format can carry transparency (palette images included).
+async fn has_alpha(app: &App, path: &Path) -> Result<bool> {
+    let args = ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=pix_fmt", "-of", "csv=p=0"].map(OsStr::new);
+    let Some(out) = media::run(app, Tool::Ffprobe, args.into_iter().chain([path.as_os_str()])).await? else { return Ok(false) };
+    let pix_fmt = String::from_utf8_lossy(&out.stdout);
+    let pix_fmt = pix_fmt.trim();
+    Ok(pix_fmt == "pal8" || pix_fmt.starts_with("ya") || ["rgba", "bgra", "argb", "abgr", "gbrap", "yuva"].iter().any(|f| pix_fmt.contains(f)))
 }
 
 /// Best effort: a missing preview never fails storing or reading an asset.

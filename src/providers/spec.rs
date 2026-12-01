@@ -209,6 +209,9 @@ pub struct Upload {
     pub complete: Option<Step>,
     /// How long the returned reference stays usable; placeholders reuse an upload until then.
     pub ttl_secs: Option<u64>,
+    /// Larger images are scaled down to fit this many pixels on their longest side before upload,
+    /// for providers whose models see no more than that.
+    pub max_image_side: Option<u32>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -347,6 +350,10 @@ impl Spec {
             ensure!(
                 u.complete.is_none() || matches!(u.kind, UploadKind::Put | UploadKind::PostForm),
                 "upload complete is only for put and post_form"
+            );
+            ensure!(
+                u.max_image_side.is_none_or(|s| s >= 64),
+                "[upload] max_image_side is the longest side in pixels: use at least 64"
             );
             match u.kind {
                 UploadKind::DataUri => {}

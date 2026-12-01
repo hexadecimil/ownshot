@@ -325,6 +325,34 @@ async fn inline_upload_puts_each_file_into_the_input_item() {
 }
 
 #[tokio::test]
+async fn max_image_side_sends_a_fitted_copy() {
+    if !ffmpeg_installed() {
+        return;
+    }
+    let (app, seen, home) = mock_app().await;
+    let inline = "[upload]\ntype = \"inline\"\nmax_image_side = 100\nbody = { data = \"{{base64}}\", mime_type = \"{{mime}}\" }\n";
+    let spec = mock_spec("mock", &app.find_provider("mock").unwrap().spec.base_url);
+    save_spec(&app, SaveSpecParams { spec: format!("{}{inline}", &spec[..spec.find("[upload]").unwrap()]) }).await.unwrap();
+    let still = |source| ["-f", "lavfi", "-i", source, "-frames:v", "1"];
+    let photo = synth(&app, &home, "photo.png", &still("testsrc2=size=400x200")).await;
+    let cutout = synth(&app, &home, "cutout.png", &still("color=c=red@0.5:size=300x300,format=rgba")).await;
+    let small = synth(&app, &home, "small.png", &still("testsrc2=size=80x40")).await;
+
+    let ids = [&photo, &cutout, &small].map(|a| placeholder("asset", &a.id));
+    generate(&app, params(json!({ "input": ids }), None)).await.unwrap();
+    let sent = seen.input(0)["input"].clone();
+    let mimes: Vec<_> = sent.as_array().unwrap().iter().map(|i| i["mime_type"].as_str().unwrap().to_owned()).collect();
+    assert_eq!(mimes, ["image/jpeg", "image/png", "image/png"], "opaque → JPEG, transparent stays PNG, small is sent as is");
+    let original = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, std::fs::read(&small.path).unwrap());
+    assert_eq!(sent[2]["data"], original);
+
+    let fitted = app.assets_dir.join("fitted").join(format!("{}-100.jpg", photo.id));
+    let probe = crate::library::media::probe(&app, &fitted).await.unwrap().unwrap();
+    assert_eq!((probe.width, probe.height), (Some(100), Some(50)), "longest side fits, aspect kept");
+    assert_eq!(std::fs::read(&photo.path).unwrap().len() as i64, photo.bytes, "the library file is untouched");
+}
+
+#[tokio::test]
 async fn save_to_files_outputs_and_lineage_links_them() {
     let (app, _, home) = mock_app().await;
     let a = import(&app, &home, "a.png").await;

@@ -318,10 +318,21 @@ pub async fn upload(app: &App, id: &str, provider: &str, trace: &mut Trace) -> R
             return Ok(value);
         }
     }
-    let path = PathBuf::from(&asset.path);
+    let max_side = p.spec.upload.as_ref().and_then(|u| u.max_image_side);
+    let fitted = match max_side {
+        Some(side) => previews::fitted(app, &asset, side).await.unwrap_or_else(|e| {
+            tracing::warn!(asset = %id, "sending the original: {e:#}");
+            None
+        }),
+        None => None,
+    };
+    let (path, mime) = match fitted {
+        Some((path, mime)) => (path, Some(mime)),
+        None => (PathBuf::from(&asset.path), asset.mime.as_deref()),
+    };
     let name = path.file_name().and_then(|n| n.to_str()).unwrap_or(id).to_owned();
     let bytes = tokio::fs::read(&path).await.with_context(|| format!("cannot read {}", path.display()))?;
-    let value = p.upload(bytes, &name, asset.mime.as_deref(), trace).await?;
+    let value = p.upload(bytes, &name, mime, trace).await?;
     if let Some(u) = hosted {
         let ttl = u.ttl_secs.map_or(UPLOAD_DEFAULT_TTL_SECS, |t| t as i64);
         app.db.conn().execute(
