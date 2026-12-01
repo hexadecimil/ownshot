@@ -14,7 +14,7 @@ use crate::{
     app::{App, NotFound},
     db::now,
     library::{media, previews, provenance::{self, Imported}},
-    providers::{Output, Provider, exchange::Trace, spec::UploadKind},
+    providers::{Output, Provider, exchange::Trace},
 };
 
 pub const COLUMNS: &str = "a.id, a.file, a.mime, a.bytes, a.job_id, a.prompt, a.tags, a.created_at, a.description, a.status, a.rating, a.review_notes, a.width, a.height, a.duration_secs, a.has_audio";
@@ -303,7 +303,7 @@ pub fn search(
 pub async fn upload(app: &App, id: &str, provider: &str, trace: &mut Trace) -> Result<Value> {
     let asset = get(app, id)?;
     let p = app.provider(provider)?;
-    let hosted = p.spec.upload.as_ref().filter(|u| u.kind != UploadKind::DataUri);
+    let hosted = p.spec.upload.as_ref().filter(|u| u.kind.is_hosted());
     if hosted.is_some() {
         let cached: Option<String> = app
             .db

@@ -320,7 +320,8 @@ impl Provider {
         self.secrets().iter().fold(text.to_owned(), |out, secret| out.replace(secret.as_str(), "<redacted>"))
     }
 
-    /// Makes a file usable as a reference input; returns the provider's URL, id or a data URI.
+    /// Makes a file usable as a reference input; returns the provider's URL or id, a data URI, or
+    /// the rendered inline `body`.
     pub async fn upload(&self, mut bytes: Vec<u8>, file_name: &str, mime: Option<&str>, trace: &mut Trace) -> Result<Value> {
         let upload = self.spec.upload.as_ref().ok_or_else(|| {
             anyhow!(
@@ -346,6 +347,10 @@ impl Provider {
         vars.insert("size_bytes".into(), json!(bytes.len()));
         let at = self.at("upload");
         let ctx = self.ctx(&vars, &Value::Null, self.mode());
+        if upload.kind == UploadKind::Inline {
+            let body = upload.body.as_ref().unwrap_or(&Value::Null);
+            return render_value(body, &ctx).with_context(|| format!("{at}: rendering body"));
+        }
         let file_field = upload.file_field.as_deref().unwrap_or("file");
         let req = match &upload.tool {
             Some(tool) => self.tool_request("upload", tool, upload.arguments.as_ref(), &ctx)?,

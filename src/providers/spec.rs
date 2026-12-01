@@ -158,6 +158,7 @@ pub enum UploadKind {
     Multipart,
     Json,
     DataUri,
+    Inline,
     Put,
     PostForm,
 }
@@ -168,9 +169,15 @@ impl UploadKind {
             Self::Multipart => "multipart",
             Self::Json => "json",
             Self::DataUri => "data_uri",
+            Self::Inline => "inline",
             Self::Put => "put",
             Self::PostForm => "post_form",
         }
+    }
+
+    /// Whether the file is sent to the provider ahead of the job, leaving a reference that expires.
+    pub fn is_hosted(self) -> bool {
+        !matches!(self, Self::DataUri | Self::Inline)
     }
 }
 
@@ -343,6 +350,21 @@ impl Spec {
             );
             match u.kind {
                 UploadKind::DataUri => {}
+                UploadKind::Inline => ensure!(
+                    u.body.is_some()
+                        && u.url.is_none()
+                        && u.tool.is_none()
+                        && u.method.is_none()
+                        && u.result.is_none()
+                        && u.capture.is_empty()
+                        && u.fields.is_empty()
+                        && u.file_field.is_none()
+                        && u.put_headers.is_none()
+                        && u.form_fields.is_none()
+                        && u.ttl_secs.is_none(),
+                    "upload inline sends no request: set only `body`, the value placed in input \
+                     (e.g. {{ data = \"{{{{base64}}}}\", mime_type = \"{{{{mime}}}}\" }}), and optionally `usage`"
+                ),
                 UploadKind::Put | UploadKind::PostForm => ensure!(
                     (u.url.is_some() || (u.tool.is_some() && u.kind == UploadKind::Put))
                         && u.capture.contains_key("upload_url")
@@ -686,6 +708,19 @@ outputs = ["/out"]
         let err = Spec::parse(&MINIMAL.replace("\"/out\"", "\"out\"")).unwrap_err().to_string();
         assert!(err.contains("[poll].outputs"), "{err}");
         Spec::parse(&MINIMAL.replace("\"/out\"", "\"header:X-Out\"")).unwrap();
+    }
+
+    #[test]
+    fn inline_upload_needs_only_a_body() {
+        let spec = |table: &str| Spec::parse(&format!("{MINIMAL}[upload]\ntype = \"inline\"\n{table}"));
+        let ok = spec("body = { data = \"{{base64}}\", mime_type = \"{{mime}}\" }\n").unwrap();
+        assert!(!ok.upload.unwrap().kind.is_hosted());
+        let err = format!("{:#}", spec("").unwrap_err());
+        assert!(err.contains("inline") && err.contains("`body`"), "{err}");
+        let err = format!("{:#}", spec("body = \"{{base64}}\"\nurl = \"/files\"\n").unwrap_err());
+        assert!(err.contains("sends no request"), "{err}");
+        let err = format!("{:#}", spec("body = \"{{bytes}}\"\n").unwrap_err());
+        assert!(err.contains("bytes"), "upload variables are linted: {err}");
     }
 
     #[test]

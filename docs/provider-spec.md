@@ -269,6 +269,7 @@ How a local library file becomes something the provider accepts as a reference.
 | `multipart` | `url`, optional `method` (default POST), `file_field` (default `file`), `fields` (templated, `{{file_name}}` available), `result` pointer to the hosted URL or id |
 | `json` | `url`, `body` (templated; `{{base64}}`, `{{data_uri}}`, `{{file_name}}`, `{{mime}}`, `{{size_bytes}}` available), `result` pointer |
 | `data_uri` | nothing – the provider accepts `data:` URIs directly in input |
+| `inline` | `body` only: the value placed in input, rendered with the upload variables, e.g. `{ type = "{{media_type}}", data = "{{base64}}", mime_type = "{{mime}}" }`. Nothing is sent ahead and nothing expires; the file travels inside every request that uses it |
 | `put` | presigned PUT: `url` + `body` request (or `tool` + `arguments`) returns `capture` (`upload_url`, `file_url`), then the bytes are `PUT` to `{{upload_url}}` without credentials; returns `file_url`. `put_headers` = pointer to an object of headers the presign response requires on the PUT |
 | `post_form` | presigned POST form (S3 style): like `put`, but the file is POSTed as multipart to `upload_url` together with the fields at the `form_fields` pointer; `file_field` defaults to `file` |
 
@@ -280,7 +281,7 @@ and `file_url` need not be captured.
 `usage` (any type) tells agents where the returned reference goes when it is not
 a plain URL, e.g. Luma's `{"file_id": …}`; `upload_asset` returns it.
 
-`ttl_secs` (any type but `data_uri`) is how long the returned URL or id stays
+`ttl_secs` (any type but `data_uri` and `inline`) is how long the returned URL or id stays
 usable. `{{asset:…}}` / `{{ref:…}}` placeholders and `upload_asset` reuse an
 upload until one hour before it expires; without `ttl_secs` they assume 24 hours,
 so set it for providers that delete uploads sooner.

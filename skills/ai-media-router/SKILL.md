@@ -73,6 +73,10 @@ Put a placeholder as a whole string value. It is uploaded through the provider (
 | `"{{job:<id>}}"` / `"{{job:<id>:<n>}}"` | another job's outputs; the new job waits while that one runs |
 | `"{{job:<id>:last_frame}}"` / `first_frame` | a frame of that job's video, for the next shot |
 
+What a placeholder becomes depends on the provider's upload (`get_provider` shows it): a URL or file id
+for a field, or for `inline` providers such as `gemini` a whole input item, so put it where an item goes,
+e.g. `{"input": ["{{ref:hero}}", {"type": "text", "text": "…"}]}`.
+
 Inside any string: `{{snippet:<name>}}`, `{{ref:<name>.description}}`, `{{ref:<name>.tags}}`.
 
 ## Consistency across shots

@@ -819,7 +819,7 @@ def generation_script(spec, emu, key, route=None):
 def upload_script(spec, emu, key):
     up = spec.get("upload") or {}
     kind = up.get("type")
-    if kind in (None, "data_uri"):
+    if kind in (None, "data_uri", "inline"):
         return []
     hosted = f"{emu.base}/files/{key}-uploaded.png"
     doc = Doc(spec)

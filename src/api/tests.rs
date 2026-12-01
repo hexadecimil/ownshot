@@ -300,6 +300,31 @@ async fn placeholders_upload_once_and_expand_by_context() {
 }
 
 #[tokio::test]
+async fn inline_upload_puts_each_file_into_the_input_item() {
+    let (app, seen, home) = mock_app().await;
+    let inline = "[upload]\ntype = \"inline\"\nbody = { type = \"{{media_type}}\", data = \"{{base64}}\", mime_type = \"{{mime}}\" }\n";
+    let spec = mock_spec("mock", &app.find_provider("mock").unwrap().spec.base_url);
+    save_spec(&app, SaveSpecParams { spec: format!("{}{inline}", &spec[..spec.find("[upload]").unwrap()]) }).await.unwrap();
+    let (a, b) = (import(&app, &home, "a.png").await, import(&app, &home, "b.png").await);
+    save_reference(&app, hero(vec![a.id.clone(), b.id.clone()])).unwrap();
+
+    let input = json!({ "input": ["{{ref:hero}}", { "type": "text", "text": "cat" }] });
+    generate(&app, params(input.clone(), None)).await.unwrap();
+    let item = |name: &str| {
+        let data = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, name);
+        json!({ "type": "image", "data": data, "mime_type": "image/png" })
+    };
+    let expected = json!([item("a.png"), item("b.png"), { "type": "text", "text": "cat" }]);
+    assert_eq!(seen.input(0)["input"], expected, "each asset becomes one item, in order");
+    assert_eq!(seen.uploads(), 0, "nothing is sent ahead of the job");
+    let cached: i64 = app.db.conn().query_row("SELECT COUNT(*) FROM uploads", [], |r| r.get(0)).unwrap();
+    assert_eq!(cached, 0, "inline references never expire, so they are not cached");
+
+    let uploaded = upload_asset(&app, UploadAssetParams { asset_id: a.id.clone(), provider: "mock".into() }).await.unwrap();
+    assert_eq!((uploaded.reference, uploaded.kind.as_str()), (item("a.png"), "inline"));
+}
+
+#[tokio::test]
 async fn save_to_files_outputs_and_lineage_links_them() {
     let (app, _, home) = mock_app().await;
     let a = import(&app, &home, "a.png").await;
