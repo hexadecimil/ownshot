@@ -1,0 +1,13 @@
+{
+  "source": "Inline images item {image_url: data URL}; no request is sent.",
+  "upload": {
+    "file_name": "ref.jpg",
+    "mime": "image/jpeg"
+  },
+  "exchanges": [],
+  "expect": {
+    "reference": {
+      "image_url": "data:image/jpeg;base64,Zml4dHVyZQ=="
+    }
+  }
+}

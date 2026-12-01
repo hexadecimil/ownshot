@@ -7,7 +7,7 @@
 <marker id="e-FBBF24" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M1 1L9 5L1 9z" fill="#FBBF24"/></marker>
 </defs>
 <rect x="0.5" y="0.5" width="1279" height="667" rx="24" fill="url(#bg)" stroke="#27272a"/>
-<text x="640.0" y="62" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="25" font-weight="700" fill="#f4f4f5" text-anchor="middle">Your agent asks once. <tspan fill="#2DD4BF">Any of 43 providers</tspan> makes it. <tspan fill="#FBBF24">You keep the file.</tspan></text>
+<text x="640.0" y="62" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="25" font-weight="700" fill="#f4f4f5" text-anchor="middle">Your agent asks once. <tspan fill="#2DD4BF">Any of 44 providers</tspan> makes it. <tspan fill="#FBBF24">You keep the file.</tspan></text>
 <text x="640.0" y="90" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#a1a1aa" text-anchor="middle">AI Media Router runs on your machine, between your AI agent and the image and video APIs you have keys for.</text>
 <rect x="40" y="130" width="250" height="400" rx="16" fill="#1f1f23" stroke="#2f2f35"/>
 <g transform="translate(72 150) scale(2.2)"><path d="M16 24v-5" stroke="url(#agent)" stroke-width="3" stroke-linecap="round"/><circle cx="16" cy="17.5" r="2.8" fill="url(#agent)"/><rect x="3" y="28" width="4" height="8" rx="2" fill="url(#agent)"/><rect x="25" y="28" width="4" height="8" rx="2" fill="url(#agent)"/><rect x="6" y="24" width="20" height="16" rx="6" fill="url(#agent)"/><circle cx="12.5" cy="32" r="2.5" fill="#1f1f23"/><circle cx="19.5" cy="32" r="2.5" fill="#1f1f23"/></g>
@@ -64,7 +64,7 @@
 <text x="740" y="465" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#a1a1aa" text-anchor="start">find what worked</text>
 <text x="414" y="500" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#a1a1aa" text-anchor="start">+ ffmpeg edits on your machine: trim · concat · overlay · audio</text>
 <rect x="990" y="130" width="250" height="400" rx="16" fill="#1f1f23" stroke="#2f2f35"/>
-<text x="1012" y="166" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#f4f4f5" text-anchor="start">43 providers</text>
+<text x="1012" y="166" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#f4f4f5" text-anchor="start">44 providers</text>
 <text x="1012" y="188" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#a1a1aa" text-anchor="start">only the ones you have keys for</text>
 <rect x="1012" y="206" width="100" height="34" rx="10" fill="#27272c"/>
 <text x="1062" y="228" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#f4f4f5" text-anchor="middle">fal</text>

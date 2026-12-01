@@ -1,0 +1,56 @@
+key = "openai"
+name = "OpenAI API (GPT Image)"
+catalog = ["OpenAI"]
+docs = "https://developers.openai.com/api/docs/guides/image-generation"
+model_hint = "`model` is an OpenAI image model id, e.g. `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare`, `gpt-image-2.5-sunburst` or `gpt-image-2`. `input` is merged into the Images API body: {\"prompt\": \"...\", \"size\": \"1024x1024\", \"quality\": \"high\", \"output_format\": \"jpeg\"} (also `n`, `background`, `moderation`, `output_compression`). To edit or use reference images, prefix the model with `edit:` (e.g. `edit:gpt-image-2.6-sunburst`), which calls /v1/images/edits, and pass up to 16 images as {\"images\": [\"{{ref:<name>}}\"]} or {\"images\": [{\"image_url\": \"https://...\"}]}; optional `mask` is {\"image_url\": ...}."
+base_url = "https://api.openai.com"
+notes = """
+Images API, synchronous: POST /v1/images/generations, or /v1/images/edits for
+the `edit:` prefix (JSON body; multipart is not used). Results are
+`data[].b64_json` with no MIME field, typed by their bytes, so any
+`output_format` works. `usage` reports tokens, not a price, so no cost is
+recorded. Streaming (`stream`, `partial_images`) is not used.
+References: library files are sent inline as `{image_url: <data URL>}` items
+of `images` (up to 16; each data URL at most 20,971,520 characters, so about
+15 MB per file). They are sent unchanged: OpenAI does not document how edit
+inputs are resized, so no `max_image_side` is set. The Files API (`file_id`)
+is not used: its files are kept until deleted.
+Retention per the your-data guide: the images endpoints keep no application
+state and have no `store` parameter; requests are kept up to 30 days for abuse
+monitoring and not used for training. Zero data retention needs OpenAI's
+approval and covers gpt-image-2 and the gpt-image-2.5 models only, not 2.6.
+"""
+
+[example]
+model = "gpt-image-2.6-sunburst"
+input = { prompt = "a red fox running through snow, photo", size = "1024x1024", quality = "medium" }
+
+[auth]
+type = "bearer"
+env = ["OPENAI_API_KEY"]
+
+[auth_check]
+url = "/v1/models"
+
+[errors]
+message = "/error/message"
+
+[submit]
+url = "/v1/images/generations"
+body = { "$merge" = "{{input}}", model = "{{model}}" }
+outputs_base64 = ["/data/*"]
+output_mime = "image/png"
+
+[upload]
+type = "inline"
+reference = { image_url = "{{data_uri}}" }
+usage = "`reference` is one `images` item: put it in the `images` array of an `edit:` model call, e.g. {\"prompt\": \"...\", \"images\": [\"{{ref:<name>}}\"]} (a ref in an array expands to all its assets)."
+
+[[route]]
+strip_prefix = "edit:"
+models = ["edit:*"]
+[route.submit]
+url = "/v1/images/edits"
+body = { "$merge" = "{{input}}", model = "{{model}}" }
+outputs_base64 = ["/data/*"]
+output_mime = "image/png"

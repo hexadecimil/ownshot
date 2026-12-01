@@ -1,0 +1,48 @@
+{
+  "source": "Images API reference: synchronous data[].b64_json and usage token counts; values invented.",
+  "model": "gpt-image-2.6-sunburst",
+  "input": {
+    "prompt": "a lighthouse",
+    "size": "1024x1024"
+  },
+  "exchanges": [
+    {
+      "step": "submit",
+      "request": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/images/generations",
+        "body": {
+          "model": "gpt-image-2.6-sunburst",
+          "prompt": "a lighthouse",
+          "size": "1024x1024"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "created": 1796137516,
+          "data": [
+            {
+              "b64_json": "aGk="
+            }
+          ],
+          "output_format": "png",
+          "usage": {
+            "input_tokens": 10,
+            "input_tokens_details": {
+              "image_tokens": 0,
+              "text_tokens": 10
+            },
+            "output_tokens": 1056,
+            "total_tokens": 1066
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "outputs": [
+      "inline:image/png:2"
+    ]
+  }
+}

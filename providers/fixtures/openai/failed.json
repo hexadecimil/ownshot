@@ -1,0 +1,33 @@
+{
+  "source": "OpenAI error envelope {error: {message, type, code}} on a non-2xx response; message invented.",
+  "model": "gpt-image-2.6-sunburst",
+  "input": {
+    "prompt": "a lighthouse"
+  },
+  "exchanges": [
+    {
+      "step": "submit",
+      "request": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/images/generations",
+        "body": {
+          "model": "gpt-image-2.6-sunburst",
+          "prompt": "a lighthouse"
+        }
+      },
+      "response": {
+        "status": 400,
+        "body": {
+          "error": {
+            "message": "Your request was rejected by the safety system.",
+            "type": "image_generation_user_error",
+            "code": "moderation_blocked"
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": "rejected by the safety system"
+  }
+}

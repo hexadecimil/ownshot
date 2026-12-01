@@ -1,0 +1,49 @@
+{
+  "source": "Images API reference: JSON /v1/images/edits with images[].image_url (data URL accepted); JPEG bytes typed by their signature; values invented.",
+  "model": "edit:gpt-image-2.6-sunburst",
+  "input": {
+    "prompt": "the same beanie on a mannequin head",
+    "images": [
+      {
+        "image_url": "data:image/png;base64,aGk="
+      }
+    ],
+    "output_format": "jpeg"
+  },
+  "exchanges": [
+    {
+      "step": "submit",
+      "request": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/images/edits",
+        "body": {
+          "model": "gpt-image-2.6-sunburst",
+          "prompt": "the same beanie on a mannequin head",
+          "images": [
+            {
+              "image_url": "data:image/png;base64,aGk="
+            }
+          ],
+          "output_format": "jpeg"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "created": 1796137516,
+          "data": [
+            {
+              "b64_json": "/9j/4A=="
+            }
+          ],
+          "output_format": "jpeg"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "outputs": [
+      "inline:image/jpeg:4"
+    ]
+  }
+}
