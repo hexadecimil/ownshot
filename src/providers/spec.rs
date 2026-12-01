@@ -157,6 +157,7 @@ impl Step {
 pub enum UploadKind {
     Multipart,
     Json,
+    Raw,
     DataUri,
     Inline,
     Put,
@@ -168,6 +169,7 @@ impl UploadKind {
         match self {
             Self::Multipart => "multipart",
             Self::Json => "json",
+            Self::Raw => "raw",
             Self::DataUri => "data_uri",
             Self::Inline => "inline",
             Self::Put => "put",
@@ -210,8 +212,15 @@ pub struct Upload {
     /// How long the returned reference stays usable; placeholders reuse an upload until then.
     pub ttl_secs: Option<u64>,
     /// Larger images are scaled down to fit this many pixels on their longest side before upload,
-    /// for providers whose models see no more than that.
+    /// for providers whose models see no more than that. Applies to `fallback` too.
     pub max_image_side: Option<u32>,
+    /// The value placed in input, a template over the upload variables and `{{result}}` (what the
+    /// upload returned); without it, the result itself. Required for `inline`.
+    pub reference: Option<Value>,
+    /// `inline`: when a job's files together would make a larger request, they all go through
+    /// `fallback` instead.
+    pub max_request_bytes: Option<u64>,
+    pub fallback: Option<Box<Upload>>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -346,46 +355,7 @@ impl Spec {
             );
         }
 
-        if let Some(u) = &self.upload {
-            ensure!(
-                u.complete.is_none() || matches!(u.kind, UploadKind::Put | UploadKind::PostForm),
-                "upload complete is only for put and post_form"
-            );
-            ensure!(
-                u.max_image_side.is_none_or(|s| s >= 64),
-                "[upload] max_image_side is the longest side in pixels: use at least 64"
-            );
-            match u.kind {
-                UploadKind::DataUri => {}
-                UploadKind::Inline => ensure!(
-                    u.body.is_some()
-                        && u.url.is_none()
-                        && u.tool.is_none()
-                        && u.method.is_none()
-                        && u.result.is_none()
-                        && u.capture.is_empty()
-                        && u.fields.is_empty()
-                        && u.file_field.is_none()
-                        && u.put_headers.is_none()
-                        && u.form_fields.is_none()
-                        && u.ttl_secs.is_none(),
-                    "upload inline sends no request: set only `body`, the value placed in input \
-                     (e.g. {{ data = \"{{{{base64}}}}\", mime_type = \"{{{{mime}}}}\" }}), and optionally `usage`"
-                ),
-                UploadKind::Put | UploadKind::PostForm => ensure!(
-                    (u.url.is_some() || (u.tool.is_some() && u.kind == UploadKind::Put))
-                        && u.capture.contains_key("upload_url")
-                        && (u.capture.contains_key("file_url") || (u.complete.is_some() && u.result.is_some())),
-                    "upload {} needs url, capture upload_url, and capture file_url or complete + result",
-                    u.kind.as_str()
-                ),
-                _ => ensure!(
-                    u.url.is_some() && u.tool.is_none() && u.result.is_some(),
-                    "upload {} needs url and result",
-                    u.kind.as_str()
-                ),
-            }
-        }
+        self.validate_uploads()?;
         self.validate_tools()?;
         if let Some(e) = &self.errors {
             ensure!(e.code.is_some() || e.ok.is_empty(), "[errors]: `ok` needs `code`");
@@ -403,6 +373,37 @@ impl Spec {
         }
         self.lint_pointers()?;
         self.lint_templates()
+    }
+
+    /// `[upload]` and `[upload.fallback]`, with their table names.
+    pub fn uploads(&self) -> impl Iterator<Item = (&'static str, &Upload)> {
+        let main = self.upload.as_ref();
+        let fallback = main.and_then(|u| u.fallback.as_deref());
+        [("upload", main), ("upload.fallback", fallback)].into_iter().filter_map(|(name, u)| Some((name, u?)))
+    }
+
+    fn validate_uploads(&self) -> Result<()> {
+        let Some(main) = &self.upload else { return Ok(()) };
+        ensure!(
+            main.max_image_side.is_none_or(|s| s >= 64),
+            "[upload] max_image_side is the longest side in pixels: use at least 64"
+        );
+        ensure!(
+            main.max_request_bytes.is_some() == main.fallback.is_some()
+                && (main.fallback.is_none() || main.kind == UploadKind::Inline),
+            "[upload]: max_request_bytes and [upload.fallback] go together, on an inline upload"
+        );
+        if let Some(f) = &main.fallback {
+            ensure!(
+                f.kind.is_hosted() && f.tool.is_none() && f.max_request_bytes.is_none() && f.max_image_side.is_none(),
+                "[upload.fallback]: use a hosted type sent with `url` (multipart, json, raw, put or post_form); \
+                 max_image_side belongs on [upload] and applies to the fallback too"
+            );
+        }
+        for (name, u) in self.uploads() {
+            validate_upload(name, u)?;
+        }
+        Ok(())
     }
 
     /// Every step is either an HTTP request (`url`) or an MCP tool call (`tool`), and tool calls
@@ -477,10 +478,10 @@ impl Spec {
             pointers.extend(present([("code", &e.code)]).map(|(f, p)| (format!("[errors].{f}"), p)));
             pointers.extend(e.message.iter().map(|p| ("[errors].message".to_owned(), p.as_str())));
         }
-        if let Some(u) = &self.upload {
+        for (name, u) in self.uploads() {
             let fields = present([("result", &u.result), ("put_headers", &u.put_headers), ("form_fields", &u.form_fields)]);
-            pointers.extend(fields.map(|(field, p)| (format!("[upload].{field}"), p)));
-            pointers.extend(u.capture.iter().map(|(var, p)| (format!("[upload].capture.{var}"), p.as_str())));
+            pointers.extend(fields.map(|(field, p)| (format!("[{name}].{field}"), p)));
+            pointers.extend(u.capture.iter().map(|(var, p)| (format!("[{name}].capture.{var}"), p.as_str())));
         }
         for (field, p) in pointers {
             ensure!(
@@ -501,24 +502,32 @@ impl Spec {
             let ok = |v: &str| JOB_VARS.contains(&v) || captured.contains(v) || env(v);
             check_vars(&format!("[{name}]"), &found, ok, "is never captured or provided")?;
         }
-        if let Some(u) = &self.upload {
+        for (name, u) in self.uploads() {
             let found = templates(&u.url, u.fields.values().chain(self.headers.values()), [&u.body, &u.arguments]);
             let why = format!("is not available in uploads (have {})", UPLOAD_VARS.join(", "));
-            check_vars("[upload]", &found, |v| UPLOAD_VARS.contains(&v) || env(v), &why)?;
+            check_vars(&format!("[{name}]"), &found, |v| UPLOAD_VARS.contains(&v) || env(v), &why)?;
             if let Some(c) = &u.complete {
                 let found = templates([&c.url], c.headers.values(), [&c.body, &c.arguments]);
                 let ok = |v: &str| UPLOAD_VARS.contains(&v) || u.capture.contains_key(v) || env(v);
-                check_vars("[upload.complete]", &found, ok, "is neither an upload variable nor captured")?;
+                check_vars(&format!("[{name}.complete]"), &found, ok, "is neither an upload variable nor captured")?;
             }
+            let result = u.kind != UploadKind::Inline;
+            let mut found = Vec::new();
+            if let Some(r) = &u.reference {
+                strings(r, &mut found);
+            }
+            let ok = |v: &str| UPLOAD_VARS.contains(&v) || (result && v == "result");
+            let why = if result { "is not an upload variable or `result`" } else { "is not an upload variable (inline has no `result`)" };
+            check_vars(&format!("[{name}].reference"), &found, ok, why)?;
         }
         Ok(())
     }
 
-    /// `all_steps` plus `[auth_check]` and `[upload.complete]`.
+    /// `all_steps` plus `[auth_check]` and each upload's `complete`.
     fn every_step(&self) -> impl Iterator<Item = (String, &Step)> {
-        let complete = self.upload.as_ref().and_then(|u| u.complete.as_ref());
-        let extra = [("auth_check", self.auth_check.as_ref()), ("upload.complete", complete)];
-        self.all_steps().chain(extra.into_iter().filter_map(|(n, s)| Some((n.to_owned(), s?))))
+        let auth_check = self.auth_check.as_ref().map(|s| ("auth_check".to_owned(), s));
+        let completes = self.uploads().filter_map(|(name, u)| Some((format!("{name}.complete"), u.complete.as_ref()?)));
+        self.all_steps().chain(auth_check).chain(completes)
     }
 
     fn all_steps(&self) -> impl Iterator<Item = (String, &Step)> {
@@ -556,6 +565,50 @@ fn check_vars(table: &str, templates: &[&str], ok: impl Fn(&str) -> bool, why: &
     }
     Ok(())
 }
+
+/// The fields each upload type needs, and those it cannot use.
+fn validate_upload(name: &str, u: &Upload) -> Result<()> {
+    let kind = u.kind.as_str();
+    ensure!(
+        u.complete.is_none() || matches!(u.kind, UploadKind::Put | UploadKind::PostForm),
+        "[{name}]: complete is only for put and post_form"
+    );
+    match u.kind {
+        UploadKind::DataUri => {}
+        UploadKind::Inline => ensure!(
+            u.reference.is_some()
+                && u.url.is_none()
+                && u.tool.is_none()
+                && u.method.is_none()
+                && u.body.is_none()
+                && u.result.is_none()
+                && u.capture.is_empty()
+                && u.fields.is_empty()
+                && u.file_field.is_none()
+                && u.put_headers.is_none()
+                && u.form_fields.is_none()
+                && u.ttl_secs.is_none(),
+            "[{name}]: inline sends no request: set `reference`, the value placed in input \
+             (e.g. {{ data = \"{{{{base64}}}}\", mime_type = \"{{{{mime}}}}\" }}), and optionally usage, \
+             max_image_side, max_request_bytes + fallback"
+        ),
+        UploadKind::Put | UploadKind::PostForm => ensure!(
+            (u.url.is_some() || (u.tool.is_some() && u.kind == UploadKind::Put))
+                && u.capture.contains_key("upload_url")
+                && (u.capture.contains_key("file_url") || (u.complete.is_some() && u.result.is_some())),
+            "[{name}]: {kind} needs url, capture upload_url, and capture file_url or complete + result"
+        ),
+        UploadKind::Raw => ensure!(
+            u.url.is_some() && u.tool.is_none() && u.result.is_some() && u.body.is_none() && u.fields.is_empty(),
+            "[{name}]: raw sends the file itself as the body: set url and result, not body or fields"
+        ),
+        UploadKind::Multipart | UploadKind::Json => {
+            ensure!(u.url.is_some() && u.tool.is_none() && u.result.is_some(), "[{name}]: {kind} needs url and result")
+        }
+    }
+    Ok(())
+}
+
 fn validate_auth(a: &Auth, label: &str, base_url: &str) -> Result<()> {
     let need_env = match a.kind {
         AuthKind::None | AuthKind::Command => 0,
@@ -718,16 +771,28 @@ outputs = ["/out"]
     }
 
     #[test]
-    fn inline_upload_needs_only_a_body() {
+    fn inline_upload_needs_a_reference_and_falls_back_to_a_hosted_one() {
         let spec = |table: &str| Spec::parse(&format!("{MINIMAL}[upload]\ntype = \"inline\"\n{table}"));
-        let ok = spec("body = { data = \"{{base64}}\", mime_type = \"{{mime}}\" }\n").unwrap();
+        let ok = spec("reference = { data = \"{{base64}}\", mime_type = \"{{mime}}\" }\n").unwrap();
         assert!(!ok.upload.unwrap().kind.is_hosted());
         let err = format!("{:#}", spec("").unwrap_err());
-        assert!(err.contains("inline") && err.contains("`body`"), "{err}");
-        let err = format!("{:#}", spec("body = \"{{base64}}\"\nurl = \"/files\"\n").unwrap_err());
+        assert!(err.contains("inline sends no request") && err.contains("`reference`"), "{err}");
+        let err = format!("{:#}", spec("reference = \"{{base64}}\"\nurl = \"/files\"\n").unwrap_err());
         assert!(err.contains("sends no request"), "{err}");
-        let err = format!("{:#}", spec("body = \"{{bytes}}\"\n").unwrap_err());
-        assert!(err.contains("bytes"), "upload variables are linted: {err}");
+        let err = format!("{:#}", spec("reference = \"{{bytes}}\"\n").unwrap_err());
+        assert!(err.contains("bytes"), "reference variables are linted: {err}");
+        let err = format!("{:#}", spec("reference = \"{{result}}\"\n").unwrap_err());
+        assert!(err.contains("inline has no `result`"), "{err}");
+
+        let fallback = "reference = \"{{base64}}\"\nmax_request_bytes = 1000\n[upload.fallback]\ntype = \"raw\"\nurl = \"/files\"\nresult = \"/file/uri\"\nreference = { uri = \"{{result}}\" }\n";
+        let ok = spec(fallback).unwrap();
+        assert_eq!(ok.uploads().map(|(n, _)| n).collect::<Vec<_>>(), ["upload", "upload.fallback"]);
+        let err = format!("{:#}", spec(&fallback.replace("max_request_bytes = 1000\n", "")).unwrap_err());
+        assert!(err.contains("go together"), "{err}");
+        let err = format!("{:#}", spec(&fallback.replace("\"/file/uri\"", "\"file/uri\"")).unwrap_err());
+        assert!(err.contains("[upload.fallback].result"), "fallback pointers are linted: {err}");
+        let err = format!("{:#}", spec(&fallback.replace("type = \"raw\"", "type = \"data_uri\"")).unwrap_err());
+        assert!(err.contains("hosted type"), "{err}");
     }
 
     #[test]

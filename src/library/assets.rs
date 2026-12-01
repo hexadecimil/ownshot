@@ -1,4 +1,7 @@
-use std::path::{Path, PathBuf};
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+};
 
 use anyhow::{Context, Result};
 use futures_util::StreamExt;
@@ -14,7 +17,7 @@ use crate::{
     app::{App, NotFound},
     db::now,
     library::{media, previews, provenance::{self, Imported}},
-    providers::{Output, Provider, exchange::Trace},
+    providers::{Output, Provider, exchange::Trace, spec::Upload},
 };
 
 pub const COLUMNS: &str = "a.id, a.file, a.mime, a.bytes, a.job_id, a.prompt, a.tags, a.created_at, a.description, a.status, a.rating, a.review_notes, a.width, a.height, a.duration_secs, a.has_audio";
@@ -298,19 +301,45 @@ pub fn search(
     select(&app.db.conn(), &app.assets_dir, &tail, params![limit as i64, fts, collection, status, review.min_rating])
 }
 
-/// Uploads an asset to a provider; returns what the provider wants in `input` (URL, file id or data URI).
-/// Hosted uploads are reused per (asset, provider) until shortly before they expire.
+/// Uploads an asset to a provider; returns what the provider wants in `input`.
 pub async fn upload(app: &App, id: &str, provider: &str, trace: &mut Trace) -> Result<Value> {
-    let asset = get(app, id)?;
+    let mut uploaded = upload_all(app, &[id.to_owned()], provider, trace).await?;
+    Ok(uploaded.remove(id).unwrap_or_default())
+}
+
+/// Uploads the assets one job uses; returns what the provider wants in `input`, per asset id.
+/// Inline files that together would exceed `max_request_bytes` all go through the fallback.
+/// Hosted uploads are reused per (asset, provider) until shortly before they expire.
+pub async fn upload_all(app: &App, ids: &[String], provider: &str, trace: &mut Trace) -> Result<HashMap<String, Value>> {
     let p = app.provider(provider)?;
-    let hosted = p.spec.upload.as_ref().filter(|u| u.kind.is_hosted());
-    if hosted.is_some() {
+    let main = p.upload_spec()?;
+    let mut files = Vec::with_capacity(ids.len());
+    for id in ids {
+        files.push(Source::of(app, get(app, id)?, main.max_image_side).await?);
+    }
+    let upload = match (main.max_request_bytes, main.fallback.as_deref()) {
+        (Some(max), Some(fallback)) if inline_bytes(&files).await? > max => fallback,
+        _ => main,
+    };
+    let mut uploaded = HashMap::new();
+    for file in files {
+        let value = upload_one(app, &p, upload, &file, trace)
+            .await
+            .with_context(|| format!("resolving {{{{asset:{}}}}} for {provider}", file.id))?;
+        uploaded.insert(file.id, value);
+    }
+    Ok(uploaded)
+}
+
+async fn upload_one(app: &App, p: &Provider, upload: &Upload, file: &Source, trace: &mut Trace) -> Result<Value> {
+    let provider = p.spec.key.as_str();
+    if upload.kind.is_hosted() {
         let cached: Option<String> = app
             .db
             .conn()
             .query_row(
                 "SELECT reference FROM uploads WHERE asset_id = ?1 AND provider = ?2 AND expires_at > ?3",
-                params![id, provider, now() + UPLOAD_MARGIN_SECS],
+                params![file.id, provider, now() + UPLOAD_MARGIN_SECS],
                 |r| r.get(0),
             )
             .optional()?;
@@ -318,29 +347,49 @@ pub async fn upload(app: &App, id: &str, provider: &str, trace: &mut Trace) -> R
             return Ok(value);
         }
     }
-    let max_side = p.spec.upload.as_ref().and_then(|u| u.max_image_side);
-    let fitted = match max_side {
-        Some(side) => previews::fitted(app, &asset, side).await.unwrap_or_else(|e| {
-            tracing::warn!(asset = %id, "sending the original: {e:#}");
-            None
-        }),
-        None => None,
-    };
-    let (path, mime) = match fitted {
-        Some((path, mime)) => (path, Some(mime)),
-        None => (PathBuf::from(&asset.path), asset.mime.as_deref()),
-    };
-    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or(id).to_owned();
-    let bytes = tokio::fs::read(&path).await.with_context(|| format!("cannot read {}", path.display()))?;
-    let value = p.upload(bytes, &name, mime, trace).await?;
-    if let Some(u) = hosted {
-        let ttl = u.ttl_secs.map_or(UPLOAD_DEFAULT_TTL_SECS, |t| t as i64);
+    let bytes = tokio::fs::read(&file.path).await.with_context(|| format!("cannot read {}", file.path.display()))?;
+    let name = file.path.file_name().and_then(|n| n.to_str()).unwrap_or(&file.id);
+    let value = p.upload(upload, bytes, name, file.mime.as_deref(), trace).await?;
+    if upload.kind.is_hosted() {
+        let ttl = upload.ttl_secs.map_or(UPLOAD_DEFAULT_TTL_SECS, |t| t as i64);
         app.db.conn().execute(
             "INSERT OR REPLACE INTO uploads (asset_id, provider, reference, expires_at) VALUES (?1, ?2, ?3, ?4)",
-            params![id, provider, value.to_string(), now() + ttl],
+            params![file.id, provider, value.to_string(), now() + ttl],
         )?;
     }
     Ok(value)
+}
+
+/// The file sent for an asset: the library file, or its copy fitted to `max_side`.
+struct Source {
+    id: String,
+    path: PathBuf,
+    mime: Option<String>,
+}
+
+impl Source {
+    async fn of(app: &App, asset: Asset, max_side: Option<u32>) -> Result<Self> {
+        let fitted = match max_side {
+            Some(side) => previews::fitted(app, &asset, side).await.unwrap_or_else(|e| {
+                tracing::warn!(asset = %asset.id, "sending the original: {e:#}");
+                None
+            }),
+            None => None,
+        };
+        Ok(match fitted {
+            Some((path, mime)) => Source { id: asset.id, path, mime: Some(mime.to_owned()) },
+            None => Source { path: PathBuf::from(&asset.path), id: asset.id, mime: asset.mime },
+        })
+    }
+}
+
+/// What the files weigh once base64-encoded into one request.
+async fn inline_bytes(files: &[Source]) -> Result<u64> {
+    let mut total = 0;
+    for f in files {
+        total += tokio::fs::metadata(&f.path).await.with_context(|| format!("cannot read {}", f.path.display()))?.len();
+    }
+    Ok(total.div_ceil(3) * 4)
 }
 
 /// Replaces tags and/or description; `None` keeps the current value.

@@ -1,0 +1,15 @@
+{
+  "source": "Interactions API inline media item, per the image-generation guide; no request is sent.",
+  "upload": {
+    "file_name": "ref.jpg",
+    "mime": "image/jpeg"
+  },
+  "exchanges": [],
+  "expect": {
+    "reference": {
+      "type": "image",
+      "data": "Zml4dHVyZQ==",
+      "mime_type": "image/jpeg"
+    }
+  }
+}

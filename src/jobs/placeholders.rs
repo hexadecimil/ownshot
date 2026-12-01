@@ -55,13 +55,8 @@ fn parse(s: &str) -> Result<Option<Placeholder<'_>>> {
 /// Returns the input as the provider must receive it, plus the assets it used (for lineage).
 pub async fn resolve(app: &App, provider: &str, input: &Value, trace: &mut Trace) -> Result<(Value, Vec<Input>)> {
     let Some((refs, inputs)) = locate(app, input).await? else { return Ok((input.clone(), Vec::new())) };
-    let mut uploaded = HashMap::new();
-    for i in &inputs {
-        let value = assets::upload(app, &i.asset_id, provider, trace)
-            .await
-            .with_context(|| format!("resolving {{{{asset:{}}}}} for {provider}", i.asset_id))?;
-        uploaded.insert(i.asset_id.clone(), value);
-    }
+    let ids: Vec<String> = inputs.iter().map(|i| i.asset_id.clone()).collect();
+    let uploaded = assets::upload_all(app, &ids, provider, trace).await?;
     let lookup = |text: &str| -> Vec<Value> { refs[text].iter().filter_map(|id| uploaded.get(id).cloned()).collect() };
     Ok((substitute(input, &uploaded, &lookup)?, inputs))
 }

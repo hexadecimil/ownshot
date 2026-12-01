@@ -1,0 +1,40 @@
+{
+  "source": "Files API one-request upload, response recorded 2026-12-01 (name, hash and uri shortened).",
+  "upload": {
+    "file_name": "ref.jpg",
+    "mime": "image/jpeg",
+    "fallback": true
+  },
+  "exchanges": [
+    {
+      "step": "upload",
+      "request": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/upload/v1beta/files?uploadType=media",
+        "body": "<7 bytes>"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "file": {
+            "name": "files/abc123",
+            "mimeType": "image/jpeg",
+            "sizeBytes": "7",
+            "createTime": "2026-12-01T14:44:25.596033Z",
+            "updateTime": "2026-12-01T14:44:25.596033Z",
+            "expirationTime": "2026-12-03T14:44:25.023954972Z",
+            "sha256Hash": "Y2Yw",
+            "uri": "https://generativelanguage.googleapis.com/v1beta/files/abc123"
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "reference": {
+      "type": "image",
+      "uri": "https://generativelanguage.googleapis.com/v1beta/files/abc123",
+      "mime_type": "image/jpeg"
+    }
+  }
+}

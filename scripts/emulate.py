@@ -823,7 +823,7 @@ def upload_script(spec, emu, key):
         return []
     hosted = f"{emu.base}/files/{key}-uploaded.png"
     doc = Doc(spec)
-    if kind in ("multipart", "json"):
+    if kind in ("multipart", "json", "raw"):
         doc.set(up["result"], hosted)
         return [("upload", (up.get("method") or "POST").upper(), doc.reply())]
     for var, pointer in up.get("capture", {}).items():

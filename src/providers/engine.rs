@@ -320,37 +320,57 @@ impl Provider {
         self.secrets().iter().fold(text.to_owned(), |out, secret| out.replace(secret.as_str(), "<redacted>"))
     }
 
-    /// Makes a file usable as a reference input; returns the provider's URL or id, a data URI, or
-    /// the rendered inline `body`.
-    pub async fn upload(&self, mut bytes: Vec<u8>, file_name: &str, mime: Option<&str>, trace: &mut Trace) -> Result<Value> {
-        let upload = self.spec.upload.as_ref().ok_or_else(|| {
+    /// The spec's `[upload]`, or what to do without one.
+    pub fn upload_spec(&self) -> Result<&Upload> {
+        self.spec.upload.as_ref().ok_or_else(|| {
             anyhow!(
                 "{} has no [upload]: put a public https URL of the file into `input` instead{}",
                 self.spec.key,
                 self.spec.notes.as_ref().map_or("", |_| " (see get_provider notes)")
             )
-        })?;
+        })
+    }
+
+    /// Makes a file usable as a reference input through `upload` (`[upload]` or its fallback);
+    /// returns its `reference` rendered with `{{result}}`, else the result itself.
+    pub async fn upload(&self, upload: &Upload, bytes: Vec<u8>, file_name: &str, mime: Option<&str>, trace: &mut Trace) -> Result<Value> {
         let mime = mime.unwrap_or("application/octet-stream");
         let base64 = STANDARD.encode(&bytes);
         let data_uri = format!("data:{mime};base64,{base64}");
-        if upload.kind == UploadKind::DataUri {
-            return Ok(Value::String(data_uri));
-        }
-
         let mut vars = Map::new();
         vars.insert("uuid".into(), json!(uuid::Uuid::new_v4().to_string()));
         vars.insert("file_name".into(), json!(file_name));
         vars.insert("mime".into(), json!(mime));
         vars.insert("media_type".into(), json!(mime.split('/').next().unwrap_or_default()));
         vars.insert("base64".into(), Value::String(base64));
-        vars.insert("data_uri".into(), Value::String(data_uri));
+        vars.insert("data_uri".into(), Value::String(data_uri.clone()));
         vars.insert("size_bytes".into(), json!(bytes.len()));
-        let at = self.at("upload");
-        let ctx = self.ctx(&vars, &Value::Null, self.mode());
-        if upload.kind == UploadKind::Inline {
-            let body = upload.body.as_ref().unwrap_or(&Value::Null);
-            return render_value(body, &ctx).with_context(|| format!("{at}: rendering body"));
+
+        let result = match upload.kind {
+            UploadKind::Inline => None,
+            UploadKind::DataUri => Some(Value::String(data_uri)),
+            _ => Some(self.transfer(upload, &mut vars, bytes, file_name, mime, trace).await?),
+        };
+        let Some(template) = &upload.reference else { return Ok(result.unwrap_or_default()) };
+        if let Some(result) = result {
+            vars.insert("result".into(), result);
         }
+        render_value(template, &self.ctx(&vars, &Value::Null, self.mode()))
+            .with_context(|| format!("{}: rendering reference", self.at("upload")))
+    }
+
+    /// Sends the file to the provider; returns what `result` (or `file_url`) points at.
+    async fn transfer(
+        &self,
+        upload: &Upload,
+        vars: &mut Map<String, Value>,
+        mut bytes: Vec<u8>,
+        file_name: &str,
+        mime: &str,
+        trace: &mut Trace,
+    ) -> Result<Value> {
+        let at = self.at("upload");
+        let ctx = self.ctx(vars, &Value::Null, self.mode());
         let file_field = upload.file_field.as_deref().unwrap_or("file");
         let req = match &upload.tool {
             Some(tool) => self.tool_request("upload", tool, upload.arguments.as_ref(), &ctx)?,
@@ -387,7 +407,7 @@ impl Provider {
             return Ok(got.remove("file_url").unwrap_or_default());
         };
         vars.extend(got.iter().map(|(k, v)| ((*k).to_owned(), v.clone())));
-        let ctx = self.ctx(&vars, &Value::Null, self.mode());
+        let ctx = self.ctx(vars, &Value::Null, self.mode());
         let req = self.prepare("upload_complete", complete, "POST", &ctx)?;
         let doc = self.round_trip("upload_complete", &self.auth, req, false, trace).await?;
         match upload.result.as_deref() {
@@ -396,25 +416,32 @@ impl Provider {
         }
     }
 
-    /// The `[upload]` HTTP request; a multipart upload takes the file bytes.
+    /// The `[upload]` HTTP request; a multipart or raw upload takes the file bytes.
     fn upload_request(&self, upload: &Upload, ctx: &Ctx, file_name: &str, mime: &str, bytes: &mut Vec<u8>) -> Result<Request> {
         let at = self.at("upload");
         let url = self.url(upload.url.as_deref().unwrap_or_default(), ctx)?;
         let mut headers = self.headers(&Step::default(), ctx)?;
         let method = method_name(upload.method.as_deref(), "POST");
-        let (body, payload) = if upload.kind == UploadKind::Multipart {
-            let mut fields = Map::new();
-            for (k, v) in &upload.fields {
-                fields.insert(k.clone(), json!(render_str(v, ctx).with_context(|| format!("{at}: rendering fields.{k}"))?));
+        let (body, payload) = match upload.kind {
+            UploadKind::Multipart => {
+                let mut fields = Map::new();
+                for (k, v) in &upload.fields {
+                    fields.insert(k.clone(), json!(render_str(v, ctx).with_context(|| format!("{at}: rendering fields.{k}"))?));
+                }
+                headers.insert("content-type".into(), "multipart/form-data".into());
+                let file_field = upload.file_field.as_deref().unwrap_or("file");
+                multipart(fields, file_field, file_name, mime, std::mem::take(bytes))
             }
-            headers.insert("content-type".into(), "multipart/form-data".into());
-            let file_field = upload.file_field.as_deref().unwrap_or("file");
-            multipart(fields, file_field, file_name, mime, std::mem::take(bytes))
-        } else {
-            let body = render_value(upload.body.as_ref().unwrap_or(&json!({})), ctx)
-                .with_context(|| format!("{at}: rendering body"))?;
-            headers.insert("content-type".into(), "application/json".into());
-            (Some(body), Payload::Json)
+            UploadKind::Raw => {
+                headers.insert("content-type".into(), mime.into());
+                (Some(json!(format!("<{} bytes>", bytes.len()))), Payload::Bytes(std::mem::take(bytes)))
+            }
+            _ => {
+                let body = render_value(upload.body.as_ref().unwrap_or(&json!({})), ctx)
+                    .with_context(|| format!("{at}: rendering body"))?;
+                headers.insert("content-type".into(), "application/json".into());
+                (Some(body), Payload::Json)
+            }
         };
         Ok(Request { method, url, headers, body, payload, auth: true })
     }

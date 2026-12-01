@@ -219,6 +219,13 @@ async fn mock_api(seen: Seen) -> String {
                 Json(json!({ "url": format!("https://cdn.test/up-{n}.png") }))
             }),
         )
+        .route(
+            "/files",
+            post(|State(s): State<Seen>, body: axum::body::Bytes| async move {
+                let n = s.uploads.fetch_add(1, Ordering::SeqCst) + 1;
+                Json(json!({ "file": { "uri": format!("https://files.test/{n}-{}b", body.len()) } }))
+            }),
+        )
         .with_state(seen);
     serve(|_| router).await
 }
@@ -302,7 +309,7 @@ async fn placeholders_upload_once_and_expand_by_context() {
 #[tokio::test]
 async fn inline_upload_puts_each_file_into_the_input_item() {
     let (app, seen, home) = mock_app().await;
-    let inline = "[upload]\ntype = \"inline\"\nbody = { type = \"{{media_type}}\", data = \"{{base64}}\", mime_type = \"{{mime}}\" }\n";
+    let inline = "[upload]\ntype = \"inline\"\nreference = { type = \"{{media_type}}\", data = \"{{base64}}\", mime_type = \"{{mime}}\" }\n";
     let spec = mock_spec("mock", &app.find_provider("mock").unwrap().spec.base_url);
     save_spec(&app, SaveSpecParams { spec: format!("{}{inline}", &spec[..spec.find("[upload]").unwrap()]) }).await.unwrap();
     let (a, b) = (import(&app, &home, "a.png").await, import(&app, &home, "b.png").await);
@@ -321,7 +328,35 @@ async fn inline_upload_puts_each_file_into_the_input_item() {
     assert_eq!(cached, 0, "inline references never expire, so they are not cached");
 
     let uploaded = upload_asset(&app, UploadAssetParams { asset_id: a.id.clone(), provider: "mock".into() }).await.unwrap();
-    assert_eq!((uploaded.reference, uploaded.kind.as_str()), (item("a.png"), "inline"));
+    assert_eq!((uploaded.reference, uploaded.kind.as_str()), (item("a.png"), "object"));
+}
+
+#[tokio::test]
+async fn inline_files_over_max_request_bytes_all_go_through_the_fallback() {
+    let (app, seen, home) = mock_app().await;
+    let upload = "[upload]\ntype = \"inline\"\nmax_request_bytes = 40\nreference = { data = \"{{base64}}\" }\n\
+                  [upload.fallback]\ntype = \"raw\"\nurl = \"/files\"\nresult = \"/file/uri\"\nttl_secs = 7200\n\
+                  reference = { uri = \"{{result}}\", mime_type = \"{{mime}}\" }\n";
+    let spec = mock_spec("mock", &app.find_provider("mock").unwrap().spec.base_url);
+    save_spec(&app, SaveSpecParams { spec: format!("{}{upload}", &spec[..spec.find("[upload]").unwrap()]) }).await.unwrap();
+    let small = import(&app, &home, "a.png").await;
+    std::fs::write(home.join("big.png"), [7u8; 30]).unwrap();
+    let p = ImportAssetParams { path: home.join("big.png").to_string_lossy().into(), ..Default::default() };
+    let big = import_asset(&app, p).await.unwrap().asset;
+
+    let one = json!({ "input": [placeholder("asset", &small.id)] });
+    generate(&app, params(one, None)).await.unwrap();
+    assert_eq!(seen.input(0)["input"], json!([{ "data": "YS5wbmc=" }]), "8 base64 bytes fit inline");
+
+    let both = json!({ "input": [placeholder("asset", &small.id), placeholder("asset", &big.id)] });
+    generate(&app, params(both.clone(), None)).await.unwrap();
+    let uris = json!([
+        { "uri": "https://files.test/1-5b", "mime_type": "image/png" },
+        { "uri": "https://files.test/2-30b", "mime_type": "image/png" },
+    ]);
+    assert_eq!(seen.input(1)["input"], uris, "48 base64 bytes are over 40: every file of the job is uploaded");
+    generate(&app, GenerateParams { reuse: Some(false), ..params(both, None) }).await.unwrap();
+    assert_eq!((seen.uploads(), &seen.input(2)["input"]), (2, &uris), "hosted uploads are reused until they expire");
 }
 
 #[tokio::test]
@@ -330,7 +365,7 @@ async fn max_image_side_sends_a_fitted_copy() {
         return;
     }
     let (app, seen, home) = mock_app().await;
-    let inline = "[upload]\ntype = \"inline\"\nmax_image_side = 100\nbody = { data = \"{{base64}}\", mime_type = \"{{mime}}\" }\n";
+    let inline = "[upload]\ntype = \"inline\"\nmax_image_side = 100\nreference = { data = \"{{base64}}\", mime_type = \"{{mime}}\" }\n";
     let spec = mock_spec("mock", &app.find_provider("mock").unwrap().spec.base_url);
     save_spec(&app, SaveSpecParams { spec: format!("{}{inline}", &spec[..spec.find("[upload]").unwrap()]) }).await.unwrap();
     let still = |source| ["-f", "lavfi", "-i", source, "-frames:v", "1"];

@@ -18,7 +18,7 @@ use crate::{
     jobs::{self, Job, Retry, SaveTo, batches::{self, Batch}, failures::ErrorKind, preflight::{self, Doctor, DoctorParams, Preflight}, reuse, stats::{self, ModelStats}},
     library::{assets::{self, Asset, ReviewFilter, ReviewStatus}, collections::{self, Collection, Export}, embeddings::{self, Similar}, lineage::{self, Lineage}, media::{self, Edited, FrameAt, Op, ReframeMode}, provenance::Imported, references::{self, Kind, Reference}},
     pricing::{budgets::{self, Budget}, catalog::{self, PriceRow}, costs::{self, Estimate, StepEstimate}},
-    providers::{Origin, Provider, Registry, SpecProblem, builtin_spec, exchange::{Exchange, Trace}, fixtures::{self, Fixture, FixtureResult}, oauth, spec::{AuthKind, Spec, UploadKind}},
+    providers::{Origin, Provider, Registry, SpecProblem, builtin_spec, exchange::{Exchange, Trace}, fixtures::{self, Fixture, FixtureResult}, oauth, spec::{AuthKind, Spec}},
     templates::{prompts::{self, PromptInfo, PromptText}, recipes::{self, Recipe, Snippet, Step, Variable}},
 };
 
@@ -62,7 +62,7 @@ pub struct ProviderInfo {
     pub example: Option<Value>,
     /// Where to look up model ids and input fields.
     pub docs: String,
-    /// How references are uploaded: multipart, json, put, post_form, data_uri, inline, or null if not supported.
+    /// How references are uploaded: multipart, json, raw, put, post_form, data_uri, inline, or null if not supported.
     pub upload: Option<String>,
     /// How to put an upload_asset result into `input`, when it is not a plain URL.
     pub upload_usage: Option<String>,
@@ -543,9 +543,9 @@ pub struct UploadAssetParams {
 
 #[derive(Serialize, JsonSchema)]
 pub struct Uploaded {
-    /// The value to put into generation `input` (URL, data URI, provider file id, or inline object).
+    /// The value to put into generation `input` (URL, data URI, provider file id, or input item).
     pub reference: Value,
-    /// `url`, `data_uri`, `id` or `inline` (an object carrying the file, placed in `input` as is).
+    /// `url`, `data_uri`, `id`, or `object` (an input item the spec's `reference` built, placed as is).
     pub kind: String,
     /// Where `reference` goes in `input`.
     pub usage: String,
@@ -1369,8 +1369,8 @@ pub async fn upload_asset(app: &App, p: UploadAssetParams) -> Result<Uploaded> {
     let provider = app.find_provider(&p.provider)?;
     let upload = provider.spec.upload.as_ref();
     let text = reference.as_str().unwrap_or("");
-    let kind = if upload.is_some_and(|u| u.kind == UploadKind::Inline) {
-        "inline"
+    let kind = if !reference.is_string() {
+        "object"
     } else if text.starts_with("data:") {
         "data_uri"
     } else if text.contains("://") {

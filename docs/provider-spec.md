@@ -268,8 +268,9 @@ How a local library file becomes something the provider accepts as a reference.
 |---|---|
 | `multipart` | `url`, optional `method` (default POST), `file_field` (default `file`), `fields` (templated, `{{file_name}}` available), `result` pointer to the hosted URL or id |
 | `json` | `url`, `body` (templated; `{{base64}}`, `{{data_uri}}`, `{{file_name}}`, `{{mime}}`, `{{size_bytes}}` available), `result` pointer |
+| `raw` | `url`, optional `method` (default POST), `result` pointer: the file itself is the request body, with its MIME type as `content-type` |
 | `data_uri` | nothing – the provider accepts `data:` URIs directly in input |
-| `inline` | `body` only: the value placed in input, rendered with the upload variables, e.g. `{ type = "{{media_type}}", data = "{{base64}}", mime_type = "{{mime}}" }`. Nothing is sent ahead and nothing expires; the file travels inside every request that uses it |
+| `inline` | `reference` only (see below), e.g. `{ type = "{{media_type}}", data = "{{base64}}", mime_type = "{{mime}}" }`. Nothing is sent ahead and nothing expires; the file travels inside every request that uses it |
 | `put` | presigned PUT: `url` + `body` request (or `tool` + `arguments`) returns `capture` (`upload_url`, `file_url`), then the bytes are `PUT` to `{{upload_url}}` without credentials; returns `file_url`. `put_headers` = pointer to an object of headers the presign response requires on the PUT |
 | `post_form` | presigned POST form (S3 style): like `put`, but the file is POSTed as multipart to `upload_url` together with the fields at the `form_fields` pointer; `file_field` defaults to `file` |
 
@@ -277,6 +278,15 @@ How a local library file becomes something the provider accepts as a reference.
 (e.g. `POST /v1/files/{{file_id}}/complete`, or a tool step); its templates see the upload
 variables (`{{media_type}}` is the MIME type's first part, e.g. `image`) and captures. With `complete`, `result` is a pointer into its response
 and `file_url` need not be captured.
+
+`reference` (any type, required for `inline`) is the value placed in input, a template over
+the upload variables plus `{{result}}`, what the upload returned (not for `inline`). Use it when
+input wants an object rather than the bare URL or id, e.g. `{ type = "{{media_type}}", uri = "{{result}}" }`.
+
+`max_request_bytes` and `[upload.fallback]` (`inline` only, together): when the files of one job,
+base64-encoded, would exceed `max_request_bytes`, they all go through the fallback, a hosted
+upload (`multipart`, `json`, `raw`, `put` or `post_form` with `url`) with its own `result`,
+`ttl_secs` and `reference`. `max_image_side` applies to it too.
 
 `usage` (any type) tells agents where the returned reference goes when it is not
 a plain URL, e.g. Luma's `{"file_id": …}`; `upload_asset` returns it.

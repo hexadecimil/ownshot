@@ -256,7 +256,7 @@ tools! {
     import_asset(p: ImportAssetParams).await -> Imported:
         "Copy a local file into the asset library, e.g. a reference image. Files made by ai-media-router carry their provider, model,         input, job and parent assets: import restores prompt, tags and lineage, and returns that provenance.";
     upload_asset(p: UploadAssetParams).await -> Uploaded:
-        "Upload a library asset to a provider; returns the reference (URL, file id, data URI or inline object) and where to put it in generate input. \
+        "Upload a library asset to a provider; returns the reference (URL, file id, data URI or input item) and where to put it in generate input. \
         Usually not needed: \"{{asset:<id>}}\" in generate input does this automatically.";
     get_asset(p: AssetParams).await -> Asset:
         "Metadata and local path of one asset.";
