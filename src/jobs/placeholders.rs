@@ -5,9 +5,10 @@
 //! assets in order; anywhere else (an object field, the top of a string) it becomes its first asset.
 //! `<n>` picks one output of a job, counting from 0; `last_frame` / `first_frame` take that frame of
 //! the job's first video output (extract_frame, recorded as a local job). Assets rejected with
-//! review_asset are skipped.
+//! review_asset are skipped. A trailing `|keep` (`{{ref:hero|keep}}`) asks the provider to store
+//! those files for reuse by later jobs, where its spec has an `[upload.hosted]`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use anyhow::{Context, Result, anyhow, bail};
 use rusqlite::{Connection, OptionalExtension};
@@ -32,8 +33,11 @@ enum Placeholder<'a> {
     Job(&'a str, Option<&'a str>),
 }
 
+/// Marks a placeholder whose files the provider should store for reuse.
+const KEEP: &str = "|keep";
+
 fn parse(s: &str) -> Result<Option<Placeholder<'_>>> {
-    let inner = s.trim().strip_prefix("{{").and_then(|t| t.strip_suffix("}}"));
+    let inner = s.trim().strip_prefix("{{").and_then(|t| t.strip_suffix("}}")).map(|t| t.strip_suffix(KEEP).unwrap_or(t));
     let parsed = inner.and_then(|t| {
         t.strip_prefix("asset:")
             .map(|id| Placeholder::Asset(id.trim()))
@@ -54,24 +58,33 @@ fn parse(s: &str) -> Result<Option<Placeholder<'_>>> {
 
 /// Returns the input as the provider must receive it, plus the assets it used (for lineage).
 pub async fn resolve(app: &App, provider: &str, input: &Value, trace: &mut Trace) -> Result<(Value, Vec<Input>)> {
-    let Some((refs, inputs)) = locate(app, input).await? else { return Ok((input.clone(), Vec::new())) };
+    let Some(Located { refs, inputs, keep }) = locate(app, input).await? else { return Ok((input.clone(), Vec::new())) };
     let ids: Vec<String> = inputs.iter().map(|i| i.asset_id.clone()).collect();
-    let uploaded = assets::upload_all(app, &ids, provider, trace).await?;
+    let uploaded = assets::upload_all(app, &ids, &keep, provider, trace).await?;
     let lookup = |text: &str| -> Vec<Value> { refs[text].iter().filter_map(|id| uploaded.get(id).cloned()).collect() };
     Ok((substitute(input, &uploaded, &lookup)?, inputs))
 }
 
 /// The input with every placeholder replaced by asset ids, as the media operations take them.
 pub async fn resolve_ids(app: &App, input: &Value) -> Result<Value> {
-    let Some((refs, inputs)) = locate(app, input).await? else { return Ok(input.clone()) };
+    let Some(Located { refs, inputs, .. }) = locate(app, input).await? else { return Ok(input.clone()) };
     let ids: HashMap<String, Value> = inputs.into_iter().map(|i| (i.asset_id.clone(), Value::String(i.asset_id))).collect();
     let lookup = |text: &str| -> Vec<Value> { refs[text].iter().map(|id| Value::String(id.clone())).collect() };
     substitute(input, &ids, &lookup)
 }
 
-/// Ref and job placeholders, by their text, to every asset they stand for, and every asset used
-/// (taking video frames first); None without placeholders.
-async fn locate(app: &App, input: &Value) -> Result<Option<(HashMap<String, Vec<String>>, Vec<Input>)>> {
+/// What the placeholders of one input stand for.
+struct Located {
+    /// Ref and job placeholders, by their text, to every asset they stand for.
+    refs: HashMap<String, Vec<String>>,
+    /// Every asset used, each once (video frames taken first).
+    inputs: Vec<Input>,
+    /// Assets a `|keep` placeholder asked to store at the provider.
+    keep: HashSet<String>,
+}
+
+/// None without placeholders.
+async fn locate(app: &App, input: &Value) -> Result<Option<Located>> {
     let mut found = Vec::new();
     collect(input, &mut found)?;
     if found.is_empty() {
@@ -80,6 +93,7 @@ async fn locate(app: &App, input: &Value) -> Result<Option<(HashMap<String, Vec<
     let mut refs: HashMap<String, Vec<String>> = HashMap::new();
     let mut inputs: Vec<Input> = Vec::new();
     let mut frames: Vec<(String, String, Edge)> = Vec::new();
+    let mut keep = HashSet::new();
     {
         let conn = app.db.conn();
         for (text, in_array) in &found {
@@ -105,6 +119,9 @@ async fn locate(app: &App, input: &Value) -> Result<Option<(HashMap<String, Vec<
                 None => continue,
             };
             for asset_id in asset_ids {
+                if kept(text) {
+                    keep.insert(asset_id.clone());
+                }
                 if !inputs.iter().any(|i| i.asset_id == asset_id) {
                     inputs.push(Input { asset_id, ref_id: ref_id.clone() });
                 }
@@ -119,12 +136,20 @@ async fn locate(app: &App, input: &Value) -> Result<Option<(HashMap<String, Vec<
             .with_context(|| format!("{text}: taking the frame"))?
             .asset
             .id;
+        if kept(&text) {
+            keep.insert(frame.clone());
+        }
         if !inputs.iter().any(|i| i.asset_id == frame) {
             inputs.push(Input { asset_id: frame.clone(), ref_id: None });
         }
         refs.insert(text, vec![frame]);
     }
-    Ok(Some((refs, inputs)))
+    Ok(Some(Located { refs, inputs, keep }))
+}
+
+/// Whether a placeholder ends with `|keep`.
+fn kept(text: &str) -> bool {
+    text.trim().strip_suffix("}}").is_some_and(|t| t.ends_with(KEEP))
 }
 
 fn ref_assets(conn: &Connection, name: &str, in_array: bool) -> Result<(String, Vec<String>)> {
@@ -147,6 +172,8 @@ pub struct Plan {
     pub uploads: Vec<String>,
     /// Jobs still running that the new job would wait for.
     pub waits_on: Vec<String>,
+    /// Whether a placeholder asks for its files to be stored at the provider (`|keep`).
+    pub keeps: bool,
 }
 
 pub fn plan(app: &App, input: &Value) -> Result<Plan> {
@@ -156,6 +183,7 @@ pub fn plan(app: &App, input: &Value) -> Result<Plan> {
     let mut refs: HashMap<String, Vec<String>> = HashMap::new();
     let mut shown: HashMap<String, Value> = HashMap::new();
     let (mut uploads, mut waits_on) = (Vec::new(), Vec::new());
+    let keeps = found.iter().any(|(text, _)| kept(text));
     for (text, in_array) in &found {
         let ids = match parse(text)? {
             Some(Placeholder::Asset(id)) => {
@@ -195,7 +223,7 @@ pub fn plan(app: &App, input: &Value) -> Result<Plan> {
         refs.insert(text.clone(), ids);
     }
     let lookup = |text: &str| -> Vec<Value> { refs[text].iter().filter_map(|id| shown.get(id).cloned()).collect() };
-    Ok(Plan { input: substitute(input, &shown, &lookup)?, uploads, waits_on })
+    Ok(Plan { input: substitute(input, &shown, &lookup)?, uploads, waits_on, keeps })
 }
 
 /// Every placeholder-looking string, and whether it sits directly in an array.

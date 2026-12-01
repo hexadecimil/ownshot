@@ -34,9 +34,9 @@ pub struct Fixture {
 pub struct UploadCase {
     pub file_name: String,
     pub mime: String,
-    /// Runs `[upload.fallback]` instead of `[upload]`.
+    /// Runs `[upload.hosted]` instead of `[upload]`.
     #[serde(default)]
-    pub fallback: bool,
+    pub hosted: bool,
 }
 
 #[derive(Deserialize)]
@@ -103,8 +103,8 @@ pub async fn run(spec: &Spec, text: &str) -> Result<()> {
     let outcome: Result<Outcome> = async {
         if let Some(u) = &f.upload {
             let main = p.upload_spec()?;
-            let upload = match u.fallback {
-                true => main.fallback.as_deref().context("the fixture sets fallback but the spec has no [upload.fallback]")?,
+            let upload = match u.hosted {
+                true => main.hosted.as_deref().context("the fixture sets hosted but the spec has no [upload.hosted]")?,
                 false => main,
             };
             return Ok(Outcome::Reference(p.upload(upload, b"fixture".to_vec(), &u.file_name, Some(&u.mime), &mut trace).await?));

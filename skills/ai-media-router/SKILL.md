@@ -77,6 +77,12 @@ What a placeholder becomes depends on the provider's upload (`get_provider` show
 for a field, or for `inline` providers such as `gemini` a whole input item, so put it where an item goes,
 e.g. `{"input": ["{{ref:hero}}", {"type": "text", "text": "…"}]}`.
 
+Inline files travel inside every request. Where a provider can also store files (`gemini`, `openai`:
+`get_provider` shows an `[upload.hosted]`), end a placeholder with `|keep` (`"{{ref:hero|keep}}"`) to
+store its files there once and reuse them in later jobs: worth it for a reference used in several
+generations, not for a one-off image. Stored copies expire on their own (48 hours on both);
+`list_uploads` shows them and `delete_uploads` removes them at the end of a session.
+
 Inside any string: `{{snippet:<name>}}`, `{{ref:<name>.description}}`, `{{ref:<name>.tags}}`.
 
 ## Consistency across shots

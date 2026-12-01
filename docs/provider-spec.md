@@ -283,17 +283,20 @@ and `file_url` need not be captured.
 the upload variables plus `{{result}}`, what the upload returned (not for `inline`). Use it when
 input wants an object rather than the bare URL or id, e.g. `{ type = "{{media_type}}", uri = "{{result}}" }`.
 
-`max_request_bytes` and `[upload.fallback]` (`inline` only, together): when the files of one job,
-base64-encoded, would exceed `max_request_bytes`, they all go through the fallback, a hosted
-upload (`multipart`, `json`, `raw`, `put` or `post_form` with `url`) with its own `result`,
-`ttl_secs` and `reference`. `max_image_side` applies to it too.
+`[upload.hosted]` (`inline` only, optional) is a hosted upload (`multipart`, `json`, `raw`,
+`put` or `post_form` with `url`, its own `result`, `ttl_secs` and `reference`) that keeps files
+at the provider for reuse. It takes the files a placeholder marks `|keep`
+(`"{{ref:hero|keep}}"`), and every file of a job when, sent inline, they would exceed
+`max_request_bytes` (optional) once base64-encoded. A stored copy still there is reused even
+without `|keep`. `max_image_side` applies to it too. Without a hosted table, `|keep` is an error.
 
-`list_url` + `list_items` and `delete_url` (hosted types, optional) let `list_uploads` and
-`delete_uploads` manage the files the provider keeps: `list_url` is a GET (one page) and
-`list_items` the pointer to its files, e.g. `/files/*`; `delete_url` is where a DELETE removes
-one file, a template over that file's fields (a listed file's or an object `reference`'s), e.g.
-`{{uri}}`. Two files with the same `delete_url` are the same file: with a list, a cached upload
-the provider no longer lists is uploaded again instead of reused.
+`list_url`, `list_items` and `file_id` (hosted types, optional, together) list the files the
+provider keeps: `list_url` is a GET (one page), `list_items` the pointer to its files (e.g.
+`/files/*`) and `file_id` the pointer to a file's id (e.g. `/uri` or `/id`). `reference_id` points
+at the same id inside an uploaded `reference` (default: the whole reference). `delete_url` is
+where a DELETE removes one file, a template over `{{file_id}}`. `list_uploads` shows the stored
+files and `delete_uploads` deletes this library's; with a list, a stored copy the provider no
+longer holds is uploaded again instead of reused.
 
 `usage` (any type) tells agents where the returned reference goes when it is not
 a plain URL, e.g. Luma's `{"file_id": …}`; `upload_asset` returns it.

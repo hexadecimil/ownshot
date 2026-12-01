@@ -348,10 +348,10 @@ async fn inline_upload_puts_each_file_into_the_input_item() {
 }
 
 #[tokio::test]
-async fn inline_files_over_max_request_bytes_all_go_through_the_fallback() {
+async fn inline_files_over_max_request_bytes_all_go_through_the_hosted_upload() {
     let (app, seen, home) = mock_app().await;
     let upload = "[upload]\ntype = \"inline\"\nmax_request_bytes = 40\nreference = { data = \"{{base64}}\" }\n\
-                  [upload.fallback]\ntype = \"raw\"\nurl = \"/files\"\nresult = \"/file/uri\"\nttl_secs = 7200\n\
+                  [upload.hosted]\ntype = \"raw\"\nurl = \"/files\"\nresult = \"/file/uri\"\nttl_secs = 7200\n\
                   reference = { uri = \"{{result}}\", mime_type = \"{{mime}}\" }\n";
     let spec = mock_spec("mock", &app.find_provider("mock").unwrap().spec.base_url);
     save_spec(&app, SaveSpecParams { spec: format!("{}{upload}", &spec[..spec.find("[upload]").unwrap()]) }).await.unwrap();
@@ -373,11 +373,41 @@ async fn inline_files_over_max_request_bytes_all_go_through_the_fallback() {
 }
 
 #[tokio::test]
+async fn keep_stores_marked_files_and_sends_the_others_inline() {
+    let (app, seen, home) = mock_app().await;
+    let inline = "[upload]\ntype = \"inline\"\nreference = { data = \"{{base64}}\" }\n";
+    let hosted = "[upload.hosted]\ntype = \"raw\"\nurl = \"/files\"\nresult = \"/file/uri\"\nttl_secs = 7200\nreference = { uri = \"{{result}}\" }\n";
+    let spec = mock_spec("mock", &app.find_provider("mock").unwrap().spec.base_url);
+    let head = &spec[..spec.find("[upload]").unwrap()];
+    save_spec(&app, SaveSpecParams { spec: format!("{head}{inline}{hosted}") }).await.unwrap();
+    let (a, b) = (import(&app, &home, "a.png").await, import(&app, &home, "b.png").await);
+
+    let input = json!({ "input": [format!("{{{{asset:{}|keep}}}}", a.id), placeholder("asset", &b.id)] });
+    let job = generate(&app, params(input.clone(), None)).await.unwrap();
+    assert_eq!(seen.input(0)["input"], json!([{ "uri": "/files/1-5b" }, { "data": "Yi5wbmc=" }]), "marked file stored, the other inline");
+    assert_eq!(job.input, input, "the job keeps `|keep`, so a rerun stores the same files");
+    generate(&app, GenerateParams { reuse: Some(false), ..params(input, None) }).await.unwrap();
+    assert_eq!(seen.uploads(), 1, "the stored copy is reused");
+
+    generate(&app, params(json!({ "input": [placeholder("asset", &a.id)] }), None)).await.unwrap();
+    assert_eq!(seen.input(2)["input"], json!([{ "uri": "/files/1-5b" }]), "a stored copy is used even without `|keep`");
+
+    save_spec(&app, SaveSpecParams { spec: format!("{}{inline}", head.replace("key = \"mock\"", "key = \"nokeep\"")) }).await.unwrap();
+    let p = || GenerateParams { provider: "nokeep".into(), ..params(json!({ "image": "{{ref:hero|keep}}" }), None) };
+    save_reference(&app, hero(vec![b.id.clone()])).unwrap();
+    let checked = preflight(&app, p().into()).await.unwrap();
+    assert!(checked.checks.iter().any(|c| c.name == "keep"), "preflight flags it before anything is sent");
+    let err = fails(&app, p()).await;
+    assert!(err.contains("nokeep cannot keep files") && err.contains("remove `|keep`"), "{err}");
+}
+
+#[tokio::test]
 async fn stored_uploads_are_checked_before_reuse_listed_and_deleted() {
     let (app, seen, home) = mock_app().await;
     let upload = "[upload]\ntype = \"inline\"\nmax_request_bytes = 0\nreference = { data = \"{{base64}}\" }\n\
-                  [upload.fallback]\ntype = \"raw\"\nurl = \"/files\"\nresult = \"/file/uri\"\nttl_secs = 7200\n\
-                  reference = { uri = \"{{result}}\" }\nlist_url = \"/files\"\nlist_items = \"/files/*\"\ndelete_url = \"{{uri}}\"\n";
+                  [upload.hosted]\ntype = \"raw\"\nurl = \"/files\"\nresult = \"/file/uri\"\nttl_secs = 7200\n\
+                  reference = { uri = \"{{result}}\" }\nlist_url = \"/files\"\nlist_items = \"/files/*\"\n\
+                  file_id = \"/uri\"\nreference_id = \"/uri\"\ndelete_url = \"{{file_id}}\"\n";
     let spec = mock_spec("mock", &app.find_provider("mock").unwrap().spec.base_url);
     save_spec(&app, SaveSpecParams { spec: format!("{}{upload}", &spec[..spec.find("[upload]").unwrap()]) }).await.unwrap();
     let (a, b) = (import(&app, &home, "a.png").await, import(&app, &home, "b.png").await);

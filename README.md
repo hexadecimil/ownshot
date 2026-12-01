@@ -327,6 +327,7 @@ flowchart LR
 |---|---|---|
 | `{{asset:<id>}}` | a whole string value | the file uploaded through the provider (URL, file id, data URI or inline item); hosted uploads are cached per asset and provider until they expire |
 | `{{ref:<name>}}` | a whole string value | inside an array: all assets of the reference; as a single value: its first one. Rejected assets are skipped |
+| `…\|keep}}` | after any of these, e.g. `{{ref:<name>\|keep}}` | the files are stored at the provider and reused by later jobs instead of sent inline each time, where its spec has an `[upload.hosted]` (Gemini, OpenAI) |
 | `{{job:<id>}}` | a whole string value | that job's outputs (all of them in an array, else the first). The new job is `waiting` until the parent is done |
 | `{{job:<id>:<n>}}` | a whole string value | output `n` of that job, counting from 0 |
 | `{{job:<id>:last_frame}}`, `first_frame` | a whole string value | that frame of the job's first video, extracted locally and recorded in lineage |

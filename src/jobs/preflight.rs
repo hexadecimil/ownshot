@@ -142,6 +142,13 @@ pub async fn preflight(app: &App, p: &GenerateParams) -> Preflight {
             format!("{} has no [upload]: put public https URLs of the files into `input` instead", provider.spec.key),
         );
     }
+    if let (Some(provider), Some(plan)) = (&provider, &plan)
+        && plan.keeps
+        && provider.spec.upload.is_some()
+        && provider.spec.hosted_upload().is_none()
+    {
+        checks.add("keep", Level::Fail, format!("{} cannot keep files (no [upload.hosted]): remove `|keep`", provider.spec.key));
+    }
     if let Some(reference) = p.save_to.as_ref().and_then(|s| s.reference.as_deref()) {
         checks.result("save_to", references::require_id(&app.db.conn(), reference), |_| format!("reference `{reference}` exists"));
     }

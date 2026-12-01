@@ -24,7 +24,7 @@ use super::{
     auth::Authenticator,
     exchange::{Doc, Exchange, Payload, Request, Response, Trace, Transport, replay},
     spec::{AuthKind, Spec, Step, Upload, UploadKind},
-    template::{Ctx, Mode, REPLAY_UUID, as_number, as_text, render_str, render_value},
+    template::{Ctx, Mode, REPLAY_UUID, as_number, as_text, render_str, render_value, resolve},
 };
 use crate::config::Env;
 
@@ -464,21 +464,20 @@ impl Provider {
         Ok(self.round_trip(&name, &self.auth, req, true, trace).await?.all(items))
     }
 
-    /// Where one stored file is deleted: `delete_url` rendered over its fields; None when the spec
-    /// has no `delete_url` or the file is not an object.
-    pub fn file_url(&self, upload: &Upload, file: &Value) -> Result<Option<String>> {
-        let (Some(template), Value::Object(fields)) = (&upload.delete_url, file) else { return Ok(None) };
-        let at = self.at(self.spec.upload_name(upload));
-        let url = render_str(template, &self.ctx(fields, &Value::Null, self.mode()))
-            .with_context(|| format!("{at}: rendering delete_url over {file}"))?;
-        Ok(Some(url))
+    /// The id of a listed file (`file_id` pointer), or of the file an uploaded reference names
+    /// (`reference_id`); equal ids are the same stored file.
+    pub fn stored_id(&self, upload: &Upload, value: &Value, listed: bool) -> Option<String> {
+        let pointer = if listed { upload.file_id.as_deref()? } else { upload.reference_id.as_deref().unwrap_or_default() };
+        resolve(value, pointer).first().map(as_text).filter(|id| !id.is_empty())
     }
 
-    /// Deletes the stored file at `url` (from `file_url`).
-    pub async fn delete_file(&self, upload: &Upload, url: &str, trace: &mut Trace) -> Result<()> {
+    /// Deletes one stored file, by the id `stored_id` gave.
+    pub async fn delete_file(&self, upload: &Upload, id: &str, trace: &mut Trace) -> Result<()> {
         let name = format!("{}.delete", self.spec.upload_name(upload));
-        let step = Step { method: Some("DELETE".into()), url: url.to_owned(), ..Step::default() };
-        let req = self.prepare(&name, &step, "DELETE", &self.ctx(&Map::new(), &Value::Null, self.mode()))?;
+        let Some(template) = &upload.delete_url else { bail!("{}: no delete_url, so stored files cannot be deleted", self.at(&name)) };
+        let vars = Map::from_iter([("file_id".to_owned(), json!(id))]);
+        let step = Step { method: Some("DELETE".into()), url: template.clone(), ..Step::default() };
+        let req = self.prepare(&name, &step, "DELETE", &self.ctx(&vars, &Value::Null, self.mode()))?;
         self.round_trip(&name, &self.auth, req, false, trace).await?;
         Ok(())
     }

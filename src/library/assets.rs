@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, anyhow, bail};
 use futures_util::StreamExt;
 use reqwest::header::CONTENT_TYPE;
 use rusqlite::{Connection, OptionalExtension, Params, Row, params};
@@ -303,31 +303,48 @@ pub fn search(
 
 /// Uploads an asset to a provider; returns what the provider wants in `input`.
 pub async fn upload(app: &App, id: &str, provider: &str, trace: &mut Trace) -> Result<Value> {
-    let mut uploaded = upload_all(app, &[id.to_owned()], provider, trace).await?;
+    let mut uploaded = upload_all(app, &[id.to_owned()], &HashSet::new(), provider, trace).await?;
     Ok(uploaded.remove(id).unwrap_or_default())
 }
 
 /// Uploads the assets one job uses; returns what the provider wants in `input`, per asset id.
-/// Inline files that together would exceed `max_request_bytes` all go through the fallback.
-/// Hosted uploads are reused per (asset, provider) until shortly before they expire.
-pub async fn upload_all(app: &App, ids: &[String], provider: &str, trace: &mut Trace) -> Result<HashMap<String, Value>> {
+/// With an inline `[upload]` and an `[upload.hosted]`, the assets in `keep` are stored at the
+/// provider for reuse and the others sent inline, unless inline ones would exceed
+/// `max_request_bytes`: then all are stored. A stored copy that is still there is always reused.
+pub async fn upload_all(app: &App, ids: &[String], keep: &HashSet<String>, provider: &str, trace: &mut Trace) -> Result<HashMap<String, Value>> {
     let p = app.provider(provider)?;
     let main = p.upload_spec()?;
+    let hosted = if main.kind.is_hosted() { Some(main) } else { main.hosted.as_deref() };
+    if hosted.is_none() && let Some(id) = ids.iter().find(|id| keep.contains(*id)) {
+        bail!(
+            "asset {id} is marked `|keep`, but {provider} cannot keep files (its [upload] is {} with no [upload.hosted]); remove `|keep`",
+            main.kind.as_str()
+        );
+    }
     let mut files = Vec::with_capacity(ids.len());
     for id in ids {
         let asset = get(app, id).with_context(|| format!("resolving {{{{asset:{id}}}}} for {provider}"))?;
         files.push(Source::of(app, asset, main.max_image_side).await?);
     }
-    let (upload, why) = match (main.max_request_bytes, main.fallback.as_deref()) {
-        (Some(max), Some(fallback)) => match inline_bytes(&files).await? {
-            bytes if bytes > max => (fallback, format!(" (as [upload.fallback]: inline, the job's files would add {bytes} bytes, over max_request_bytes {max})")),
-            _ => (main, String::new()),
-        },
-        _ => (main, String::new()),
+    let mut reused = match hosted {
+        Some(h) => reusable(app, &p, h, &files, trace).await?,
+        None => HashMap::new(),
     };
-    let mut reused = if upload.kind.is_hosted() { reusable(app, &p, upload, &files, trace).await? } else { HashMap::new() };
+    let inline: Vec<&Source> = files.iter().filter(|f| !keep.contains(&f.id) && !reused.contains_key(&f.id)).collect();
+    let mut why = String::new();
+    if let (Some(max), false) = (main.max_request_bytes, main.kind.is_hosted()) {
+        let bytes = inline_bytes(&inline).await?;
+        if bytes > max {
+            why = format!(" (stored through [upload.hosted]: sent inline, the job's files would add {bytes} bytes, over max_request_bytes {max})");
+        }
+    }
     let mut uploaded = HashMap::new();
     for file in files {
+        let store = keep.contains(&file.id) || !why.is_empty();
+        let upload = match hosted {
+            Some(h) if store || main.kind.is_hosted() => h,
+            _ => main,
+        };
         let value = match reused.remove(&file.id) {
             Some(value) => value,
             None => upload_one(app, &p, upload, &file, trace)
@@ -339,7 +356,7 @@ pub async fn upload_all(app: &App, ids: &[String], provider: &str, trace: &mut T
     Ok(uploaded)
 }
 
-/// Unexpired uploads of these files, without those the provider no longer lists (when it can list).
+/// Unexpired stored copies of these files, without those the provider no longer lists (when it can list).
 async fn reusable(app: &App, p: &Provider, upload: &Upload, files: &[Source], trace: &mut Trace) -> Result<HashMap<String, Value>> {
     let mut found = HashMap::new();
     {
@@ -355,21 +372,20 @@ async fn reusable(app: &App, p: &Provider, upload: &Upload, files: &[Source], tr
     if found.is_empty() || upload.list_url.is_none() {
         return Ok(found);
     }
-    let present = match listed_urls(p, upload, trace).await {
-        Ok(urls) => urls,
+    let present = match listed_ids(p, upload, trace).await {
+        Ok(ids) => ids,
         Err(e) => {
-            tracing::warn!(provider = %p.spec.key, "reusing uploads without checking they are still stored: {e:#}");
+            tracing::warn!(provider = %p.spec.key, "reusing stored files without checking they are still there: {e:#}");
             return Ok(found);
         }
     };
-    found.retain(|_, reference| p.file_url(upload, reference).ok().flatten().is_some_and(|u| present.contains(&u)));
+    found.retain(|_, reference| p.stored_id(upload, reference, false).is_some_and(|id| present.contains(&id)));
     Ok(found)
 }
 
-/// The `delete_url` of every file the provider lists: equal URLs mean the same file.
-async fn listed_urls(p: &Provider, upload: &Upload, trace: &mut Trace) -> Result<HashSet<String>> {
-    let files = p.list_files(upload, trace).await?;
-    files.iter().filter_map(|f| p.file_url(upload, f).transpose()).collect()
+/// The ids of the files the provider lists.
+async fn listed_ids(p: &Provider, upload: &Upload, trace: &mut Trace) -> Result<HashSet<String>> {
+    Ok(p.list_files(upload, trace).await?.iter().filter_map(|f| p.stored_id(upload, f, true)).collect())
 }
 
 async fn upload_one(app: &App, p: &Provider, upload: &Upload, file: &Source, trace: &mut Trace) -> Result<Value> {
@@ -436,42 +452,42 @@ pub async fn list_uploads(app: &App, provider: &str, trace: &mut Trace) -> Resul
         Some(u) => Some(p.list_files(u, trace).await?),
         None => None,
     };
-    let url = |v: &Value| upload.and_then(|u| p.file_url(u, v).ok().flatten());
-    let listed: Option<HashSet<String>> = files.as_ref().map(|files| files.iter().filter_map(url).collect());
+    let id = |v: &Value, listed: bool| upload.and_then(|u| p.stored_id(u, v, listed));
+    let listed: Option<HashSet<String>> = files.as_ref().map(|files| files.iter().filter_map(|f| id(f, true)).collect());
     let uploads: Vec<StoredUpload> = stored_rows(app, provider, true)?
         .into_iter()
         .map(|(asset_id, reference, expires_at)| {
-            let listed = listed.as_ref().map(|l| url(&reference).is_some_and(|u| l.contains(&u)));
+            let listed = listed.as_ref().map(|l| id(&reference, false).is_some_and(|i| l.contains(&i)));
             StoredUpload { asset_id, reference, expires_at, listed }
         })
         .collect();
-    let ours: HashMap<String, String> = uploads.iter().filter_map(|s| Some((url(&s.reference)?, s.asset_id.clone()))).collect();
+    let ours: HashMap<String, String> = uploads.iter().filter_map(|s| Some((id(&s.reference, false)?, s.asset_id.clone()))).collect();
     let provider_files = files.map(|files| {
-        let asset = |f: &Value| url(f).and_then(|u| ours.get(&u).cloned());
+        let asset = |f: &Value| id(f, true).and_then(|i| ours.get(&i).cloned());
         files.into_iter().map(|file| ProviderFile { asset_id: asset(&file), file }).collect()
     });
     Ok(StoredUploads { provider: provider.to_owned(), uploads, provider_files })
 }
 
-/// Deletes at the provider every file this library uploaded there, expired or not, and forgets them.
+/// Deletes at the provider every file this library stored there, expired or not, and forgets them.
 pub async fn delete_uploads(app: &App, provider: &str, trace: &mut Trace) -> Result<DeletedUploads> {
     let p = app.provider(provider)?;
     let upload = p.spec.hosted_upload().filter(|u| u.delete_url.is_some()).ok_or_else(|| {
-        anyhow::anyhow!("{provider}: the spec's upload has no delete_url, so stored files cannot be deleted; they expire on their own")
+        anyhow!("{provider}: its spec has no delete_url, so stored files cannot be deleted; they expire on their own")
     })?;
     let present = match upload.list_url {
-        Some(_) => Some(listed_urls(&p, upload, trace).await?),
+        Some(_) => Some(listed_ids(&p, upload, trace).await?),
         None => None,
     };
     let mut done = DeletedUploads { provider: provider.to_owned(), deleted: Vec::new(), already_gone: Vec::new(), failed: Vec::new() };
     for (asset_id, reference, _) in stored_rows(app, provider, false)? {
-        let Some(url) = p.file_url(upload, &reference)? else {
-            done.failed.push(format!("{asset_id}: its reference {reference} has no fields for delete_url"));
+        let Some(id) = p.stored_id(upload, &reference, false) else {
+            done.failed.push(format!("{asset_id}: reference_id matches nothing in {reference}"));
             continue;
         };
-        if present.as_ref().is_some_and(|listed| !listed.contains(&url)) {
+        if present.as_ref().is_some_and(|listed| !listed.contains(&id)) {
             done.already_gone.push(asset_id.clone());
-        } else if let Err(e) = p.delete_file(upload, &url, trace).await {
+        } else if let Err(e) = p.delete_file(upload, &id, trace).await {
             done.failed.push(format!("{asset_id}: {e:#}"));
             continue;
         } else {
@@ -520,7 +536,7 @@ impl Source {
 }
 
 /// What the files weigh once base64-encoded into one request.
-async fn inline_bytes(files: &[Source]) -> Result<u64> {
+async fn inline_bytes(files: &[&Source]) -> Result<u64> {
     let mut total = 0;
     for f in files {
         let len = tokio::fs::metadata(&f.path).await.with_context(|| format!("cannot read {}", f.path.display()))?.len();

@@ -212,20 +212,23 @@ pub struct Upload {
     /// How long the returned reference stays usable; placeholders reuse an upload until then.
     pub ttl_secs: Option<u64>,
     /// Larger images are scaled down to fit this many pixels on their longest side before upload,
-    /// for providers whose models see no more than that. Applies to `fallback` too.
+    /// for providers whose models see no more than that. Applies to `hosted` too.
     pub max_image_side: Option<u32>,
     /// The value placed in input, a template over the upload variables and `{{result}}` (what the
     /// upload returned); without it, the result itself. Required for `inline`.
     pub reference: Option<Value>,
-    /// `inline`: when a job's files together would make a larger request, they all go through
-    /// `fallback` instead.
+    /// `inline`: a hosted upload that keeps files at the provider for reuse, used for the files a
+    /// job marks `|keep`, and for all of them when inline ones would exceed `max_request_bytes`.
+    pub hosted: Option<Box<Upload>>,
     pub max_request_bytes: Option<u64>,
-    pub fallback: Option<Box<Upload>>,
-    /// Hosted types: a GET listing the files the provider keeps, and the pointer to them.
+    /// Hosted types: a GET listing the stored files (one page), the pointer to them, and the
+    /// pointer to a listed file's id.
     pub list_url: Option<String>,
     pub list_items: Option<String>,
-    /// Hosted types: the URL a DELETE removes one stored file at, a template over that file's
-    /// fields (a listed file's or an object `reference`'s); equal URLs mean the same file.
+    pub file_id: Option<String>,
+    /// Pointer to the same id inside an uploaded `reference` (default: the whole reference).
+    pub reference_id: Option<String>,
+    /// Hosted types: where a DELETE removes one stored file, a template over `{{file_id}}`.
     pub delete_url: Option<String>,
 }
 
@@ -381,19 +384,19 @@ impl Spec {
         self.lint_templates()
     }
 
-    /// `[upload]` and `[upload.fallback]`, with their table names.
+    /// `[upload]` and `[upload.hosted]`, with their table names.
     pub fn uploads(&self) -> impl Iterator<Item = (&'static str, &Upload)> {
         let main = self.upload.as_ref();
-        let fallback = main.and_then(|u| u.fallback.as_deref());
-        [("upload", main), ("upload.fallback", fallback)].into_iter().filter_map(|(name, u)| Some((name, u?)))
+        let hosted = main.and_then(|u| u.hosted.as_deref());
+        [("upload", main), ("upload.hosted", hosted)].into_iter().filter_map(|(name, u)| Some((name, u?)))
     }
 
-    /// The table that leaves files stored at the provider: `[upload]` or its fallback.
+    /// The table that leaves files stored at the provider: `[upload]` or `[upload.hosted]`.
     pub fn hosted_upload(&self) -> Option<&Upload> {
         self.uploads().map(|(_, u)| u).find(|u| u.kind.is_hosted())
     }
 
-    /// `upload` or `upload.fallback`: which of the spec's tables `u` is.
+    /// `upload` or `upload.hosted`: which of the spec's tables `u` is.
     pub fn upload_name(&self, u: &Upload) -> &'static str {
         self.uploads().find(|(_, x)| std::ptr::eq(*x, u)).map_or("upload", |(name, _)| name)
     }
@@ -405,20 +408,20 @@ impl Spec {
             "[upload] max_image_side is the longest side in pixels: use at least 64"
         );
         ensure!(
-            main.max_request_bytes.is_some() == main.fallback.is_some()
-                && (main.fallback.is_none() || main.kind == UploadKind::Inline),
-            "[upload]: max_request_bytes and [upload.fallback] go together, on an inline upload"
+            main.hosted.is_none() || main.kind == UploadKind::Inline,
+            "[upload.hosted] is the stored alternative to an inline [upload]; with a hosted [upload] every file is stored already"
         );
-        if let Some(f) = &main.fallback {
+        ensure!(main.max_request_bytes.is_none() || main.hosted.is_some(), "[upload]: max_request_bytes needs [upload.hosted]");
+        if let Some(h) = &main.hosted {
             ensure!(
-                f.kind.is_hosted()
-                    && f.tool.is_none()
-                    && f.fallback.is_none()
-                    && f.max_request_bytes.is_none()
-                    && f.max_image_side.is_none()
-                    && f.usage.is_none(),
-                "[upload.fallback]: use a hosted type sent with `url` (multipart, json, raw, put or post_form); \
-                 max_image_side and usage belong on [upload] and apply to the fallback too"
+                h.kind.is_hosted()
+                    && h.tool.is_none()
+                    && h.hosted.is_none()
+                    && h.max_request_bytes.is_none()
+                    && h.max_image_side.is_none()
+                    && h.usage.is_none(),
+                "[upload.hosted]: use a hosted type sent with `url` (multipart, json, raw, put or post_form); \
+                 max_image_side and usage belong on [upload] and apply to it too"
             );
         }
         for (name, u) in self.uploads() {
@@ -505,6 +508,8 @@ impl Spec {
                 ("put_headers", &u.put_headers),
                 ("form_fields", &u.form_fields),
                 ("list_items", &u.list_items),
+                ("file_id", &u.file_id),
+                ("reference_id", &u.reference_id),
             ]);
             pointers.extend(fields.map(|(field, p)| (format!("[{name}].{field}"), p)));
             pointers.extend(u.capture.iter().map(|(var, p)| (format!("[{name}].capture.{var}"), p.as_str())));
@@ -547,6 +552,8 @@ impl Spec {
             check_vars(&format!("[{name}].reference"), &found, ok, why)?;
             let found: Vec<&str> = u.list_url.iter().map(String::as_str).collect();
             check_vars(&format!("[{name}].list_url"), &found, env, "is not available in list_url (only env.*)")?;
+            let found: Vec<&str> = u.delete_url.iter().map(String::as_str).collect();
+            check_vars(&format!("[{name}].delete_url"), &found, |v| v == "file_id" || env(v), "is not available in delete_url (only file_id and env.*)")?;
         }
         Ok(())
     }
@@ -598,8 +605,10 @@ fn check_vars(table: &str, templates: &[&str], ok: impl Fn(&str) -> bool, why: &
 fn validate_upload(name: &str, u: &Upload) -> Result<()> {
     let kind = u.kind.as_str();
     ensure!(
-        u.list_url.is_some() == u.list_items.is_some() && (u.kind.is_hosted() || u.delete_url.is_none()),
-        "[{name}]: list_url and list_items go together, and listing or deleting stored files is for hosted types"
+        u.list_url.is_some() == u.list_items.is_some()
+            && u.list_url.is_some() == u.file_id.is_some()
+            && (u.kind.is_hosted() || (u.list_url.is_none() && u.delete_url.is_none() && u.reference_id.is_none())),
+        "[{name}]: list_url, list_items and file_id go together; listing and deleting stored files is for hosted types"
     );
     ensure!(
         u.complete.is_none() || matches!(u.kind, UploadKind::Put | UploadKind::PostForm),
@@ -619,12 +628,10 @@ fn validate_upload(name: &str, u: &Upload) -> Result<()> {
                 && u.file_field.is_none()
                 && u.put_headers.is_none()
                 && u.form_fields.is_none()
-                && u.ttl_secs.is_none()
-                && u.list_url.is_none()
-                && u.delete_url.is_none(),
+                && u.ttl_secs.is_none(),
             "[{name}]: inline sends no request: set `reference`, the value placed in input \
              (e.g. {{ data = \"{{{{base64}}}}\", mime_type = \"{{{{mime}}}}\" }}), and optionally usage, \
-             max_image_side, max_request_bytes + fallback"
+             max_image_side, hosted and max_request_bytes"
         ),
         UploadKind::Put | UploadKind::PostForm => ensure!(
             (u.url.is_some() || (u.tool.is_some() && u.kind == UploadKind::Put))
@@ -827,15 +834,23 @@ outputs = ["/out"]
         let err = format!("{:#}", spec("reference = \"{{result}}\"\n").unwrap_err());
         assert!(err.contains("inline has no `result`"), "{err}");
 
-        let fallback = "reference = \"{{base64}}\"\nmax_request_bytes = 1000\n[upload.fallback]\ntype = \"raw\"\nurl = \"/files\"\nresult = \"/file/uri\"\nreference = { uri = \"{{result}}\" }\n";
-        let ok = spec(fallback).unwrap();
-        assert_eq!(ok.uploads().map(|(n, _)| n).collect::<Vec<_>>(), ["upload", "upload.fallback"]);
-        let err = format!("{:#}", spec(&fallback.replace("max_request_bytes = 1000\n", "")).unwrap_err());
-        assert!(err.contains("go together"), "{err}");
-        let err = format!("{:#}", spec(&fallback.replace("\"/file/uri\"", "\"file/uri\"")).unwrap_err());
-        assert!(err.contains("[upload.fallback].result"), "fallback pointers are linted: {err}");
-        let err = format!("{:#}", spec(&fallback.replace("type = \"raw\"", "type = \"data_uri\"")).unwrap_err());
+        let hosted = "reference = \"{{base64}}\"\nmax_request_bytes = 1000\n[upload.hosted]\ntype = \"raw\"\nurl = \"/files\"\nresult = \"/file/uri\"\nreference = { uri = \"{{result}}\" }\n";
+        let ok = spec(hosted).unwrap();
+        assert_eq!(ok.uploads().map(|(n, _)| n).collect::<Vec<_>>(), ["upload", "upload.hosted"]);
+        spec(&hosted.replace("max_request_bytes = 1000\n", "")).unwrap();
+        let err = format!("{:#}", spec(&hosted[..hosted.find("[upload.hosted]").unwrap()]).unwrap_err());
+        assert!(err.contains("max_request_bytes needs [upload.hosted]"), "{err}");
+        let err = format!("{:#}", spec(&hosted.replace("\"/file/uri\"", "\"file/uri\"")).unwrap_err());
+        assert!(err.contains("[upload.hosted].result"), "hosted pointers are linted: {err}");
+        let err = format!("{:#}", spec(&hosted.replace("type = \"raw\"", "type = \"data_uri\"")).unwrap_err());
         assert!(err.contains("hosted type"), "{err}");
+
+        let stored = |extra: &str| spec(&format!("{hosted}list_url = \"/files\"\nlist_items = \"/files/*\"\nfile_id = \"/uri\"\n{extra}"));
+        stored("reference_id = \"/uri\"\ndelete_url = \"{{file_id}}\"\n").unwrap();
+        let err = format!("{:#}", stored("delete_url = \"{{uri}}\"\n").unwrap_err());
+        assert!(err.contains("only file_id"), "{err}");
+        let err = format!("{:#}", spec(&format!("{hosted}list_url = \"/files\"\n")).unwrap_err());
+        assert!(err.contains("go together"), "{err}");
     }
 
     #[test]

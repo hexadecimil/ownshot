@@ -1,0 +1,40 @@
+{
+  "source": "Files API reference: multipart POST /v1/files with purpose and expires_after; FileObject shape from the docs, values invented. Not run against the live API.",
+  "upload": {
+    "file_name": "ref.jpg",
+    "mime": "image/jpeg",
+    "hosted": true
+  },
+  "exchanges": [
+    {
+      "step": "upload.hosted",
+      "request": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/files",
+        "body": {
+          "purpose": "vision",
+          "expires_after[anchor]": "created_at",
+          "expires_after[seconds]": "172800",
+          "file": "<file ref.jpg, image/jpeg, 7 bytes>"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": "file-abc123",
+          "object": "file",
+          "bytes": 7,
+          "created_at": 1796137516,
+          "expires_at": 1796310316,
+          "filename": "ref.jpg",
+          "purpose": "vision"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "reference": {
+      "file_id": "file-abc123"
+    }
+  }
+}

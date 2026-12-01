@@ -3,11 +3,11 @@
   "upload": {
     "file_name": "ref.jpg",
     "mime": "image/jpeg",
-    "fallback": true
+    "hosted": true
   },
   "exchanges": [
     {
-      "step": "upload.fallback",
+      "step": "upload.hosted",
       "request": {
         "method": "POST",
         "url": "https://generativelanguage.googleapis.com/upload/v1beta/files?uploadType=media",
