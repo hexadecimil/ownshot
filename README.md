@@ -11,8 +11,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/jutsuhq/ai-media-router/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/jutsuhq/ai-media-router/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="https://github.com/jutsuhq/ai-media-router/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/jutsuhq/ai-media-router?sort=semver"></a>
+  <a href="https://github.com/hexadecimil/ai-media-router/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/hexadecimil/ai-media-router/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/hexadecimil/ai-media-router/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/hexadecimil/ai-media-router?sort=semver"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
   <a href="https://modelcontextprotocol.io"><img alt="MCP server" src="https://img.shields.io/badge/MCP-server-14B8A6.svg"></a>
 </p>
@@ -86,20 +86,58 @@ AI Media Router is not a hosted gateway like OpenRouter: there is no account, no
 
 ## Quick start
 
-**1. Install.** Prebuilt binaries for Linux (x86_64, arm64), macOS (Apple silicon, Intel) and Windows (x86_64) are on the [releases page](https://github.com/jutsuhq/ai-media-router/releases). You can also build from source with Rust 1.89 or later:
+**1. Install** (needs [Node.js](https://nodejs.org) 18 or later; the binary is downloaded on first use).
+
+Claude Code:
 
 ```bash
-cargo install --git https://github.com/jutsuhq/ai-media-router
+claude plugin marketplace add hexadecimil/ai-media-router
+claude plugin install ai-media-router@ai-media-router
 ```
 
-Or run the container (stdio MCP; `/data` holds the library):
+Codex:
 
 ```bash
-docker run -i --rm -v ai-media-router:/data -e KIE_API_KEY ghcr.io/jutsuhq/ai-media-router
+codex plugin marketplace add hexadecimil/ai-media-router
+codex plugin add ai-media-router@ai-media-router
 ```
+
+opencode:
+
+```bash
+opencode mcp add ai-media-router --global -- npx -y github:hexadecimil/ai-media-router mcp
+```
+
+Claude Desktop, Cursor and other clients with an `mcpServers` block:
+
+```json
+{
+  "mcpServers": {
+    "ai-media-router": {
+      "command": "npx",
+      "args": ["-y", "github:hexadecimil/ai-media-router", "mcp"]
+    }
+  }
+}
+```
+
+<details>
+<summary>Without Node.js</summary>
+
+Take a binary from the [releases page](https://github.com/hexadecimil/ai-media-router/releases) (Linux, macOS, Windows), build it with Rust 1.89 or later, or run the container (`/data` holds the library):
+
+```bash
+cargo install --git https://github.com/hexadecimil/ai-media-router
+docker run -i --rm -v ai-media-router:/data -e KIE_API_KEY ghcr.io/hexadecimil/ai-media-router
+```
+
+Then register the command `ai-media-router mcp` in your client, with the binary's full path if the client does not see your shell's `PATH`.
+
+</details>
 
 **2. Add keys** in a terminal. The value is read from a hidden prompt, or from stdin, and never passes
-through an agent or a tool call:
+through an agent or a tool call. Ask your agent which keys are missing: it gives you the exact command.
+Installed as a plugin or with `npx`, the program is not on your `PATH`: write `npx -y github:hexadecimil/ai-media-router` in place of `ai-media-router`.
 
 ```bash
 ai-media-router keys set KIE_API_KEY
@@ -134,26 +172,7 @@ only whether you are signed in, never a token. Budgets count USD: a job paid in 
 
 `<home>` is set by `--home` or `AI_MEDIA_ROUTER_HOME`. By default it is the OS data dir: `~/Library/Application Support/jutsu.ai-media-router` on macOS, `%APPDATA%\jutsu\ai-media-router\data` on Windows, `~/.local/share/ai-media-router` on Linux. `ai-media-router providers` lists every provider and the env vars it still needs.
 
-**3. Connect an agent.** For Claude Code:
-
-```bash
-claude mcp add ai-media-router -- ai-media-router mcp
-```
-
-For Claude Desktop (`claude_desktop_config.json`), Cursor (`~/.cursor/mcp.json`) and other clients that take an `mcpServers` block, use the binary's full path, since these apps may not see your shell's `PATH`:
-
-```json
-{
-  "mcpServers": {
-    "ai-media-router": {
-      "command": "/usr/local/bin/ai-media-router",
-      "args": ["mcp"]
-    }
-  }
-}
-```
-
-Then ask the agent something like "find the cheapest Seedance 2.5 offer at 720p among my providers and make a 5-second clip of a paper boat on a rainy street".
+**3. Ask the agent** something like "find the cheapest Seedance 2.5 offer at 720p among my providers and make a 5-second clip of a paper boat on a rainy street".
 
 | Mode | Command |
 |---|---|

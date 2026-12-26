@@ -499,6 +499,16 @@ mod tests {
         assert_eq!(quoted(Path::new("/my apps/amr")), "\"/my apps/amr\"");
     }
 
+    /// The launcher downloads the release named by package.json, so every manifest carries one version.
+    #[test]
+    fn manifests_carry_the_crate_version() {
+        for file in ["package.json", "server.json", ".claude-plugin/plugin.json", ".codex-plugin/plugin.json"] {
+            let text = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(file)).unwrap();
+            let json: serde_json::Value = serde_json::from_str(&text).unwrap();
+            assert_eq!(json["version"], env!("CARGO_PKG_VERSION"), "{file}");
+        }
+    }
+
     fn temp_home() -> std::path::PathBuf {
         let home = std::env::temp_dir().join(format!("ai-media-router-test-{}", uuid::Uuid::new_v4().simple()));
         std::fs::create_dir_all(&home).unwrap();

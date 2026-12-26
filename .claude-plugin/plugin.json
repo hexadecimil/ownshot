@@ -1,0 +1,15 @@
+{
+  "name": "ai-media-router",
+  "version": "0.2.0",
+  "description": "Generate images and video from your agent across 40+ providers, with your own keys and a local library",
+  "author": { "name": "hexadecimil", "url": "https://github.com/hexadecimil" },
+  "repository": "https://github.com/hexadecimil/ai-media-router",
+  "license": "MIT",
+  "keywords": ["image-generation", "video-generation", "mcp"],
+  "mcpServers": {
+    "ai-media-router": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/launcher/ai-media-router.mjs", "mcp"]
+    }
+  }
+}

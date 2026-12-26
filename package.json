@@ -1,0 +1,20 @@
+{
+  "name": "ai-media-router",
+  "version": "0.2.0",
+  "description": "MCP server for AI image and video generation across 40+ providers, with your own keys and a local library",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hexadecimil/ai-media-router.git"
+  },
+  "type": "module",
+  "bin": {
+    "ai-media-router": "launcher/ai-media-router.mjs"
+  },
+  "files": [
+    "launcher"
+  ],
+  "engines": {
+    "node": ">=18"
+  }
+}

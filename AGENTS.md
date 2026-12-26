@@ -30,6 +30,8 @@ src/
   providers/         TOML spec engine: spec.rs schema, engine.rs HTTP steps, fixtures.rs, auth.rs
   db/                connection setup (mod.rs) and the whole schema (schema.sql)
 providers/*.toml, providers/fixtures/   built-in specs and recorded exchanges, embedded at build time
+.claude-plugin/, .codex-plugin/         plugin manifests; both start launcher/
+launcher/, package.json                 downloads and runs the release binary (also the `npx` entry point)
 skills/ai-media-router/SKILL.md         the agent skill, also the MCP resource ai-media-router://guide
 ```
 
@@ -44,4 +46,5 @@ skills/ai-media-router/SKILL.md         the agent skill, also the MCP resource a
   every field, and `check_spec` validates a spec and replays its fixtures.
 - **Model input** passes through unchanged. Do not add a unified input schema.
 - **Errors** must say what to do next: name the provider, the step, the spec pointer and the fix.
+- **Version.** `Cargo.toml`, `package.json`, `server.json` and both `plugin.json` carry the same one; a test checks it.
 - **Comments** at most three lines, and only for what the code cannot say. History goes in the commit message.
