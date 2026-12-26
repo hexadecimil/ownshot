@@ -35,7 +35,8 @@ impl Env {
                             None => {
                                 tracing::warn!(
                                     "{k} names keychain service {service} but the value could not be \
-                                     read; run `ai-media-router keys set {k}`"
+                                     read; run `{} keys set {k}`",
+                                    cli()
                                 );
                                 continue;
                             }
@@ -170,10 +171,38 @@ pub fn keychain_name() -> Option<&'static str> {
     }
 }
 
-fn on_path(program: &str) -> bool {
+pub fn on_path(program: &str) -> bool {
+    let exts: Vec<String> = if cfg!(windows) {
+        std::env::var("PATHEXT")
+            .unwrap_or_else(|_| ".EXE;.CMD;.BAT".into())
+            .split(';')
+            .map(str::to_owned)
+            .collect()
+    } else {
+        vec![String::new()]
+    };
     std::env::var_os("PATH").is_some_and(|paths| {
-        std::env::split_paths(&paths).any(|dir| dir.join(program).is_file())
+        std::env::split_paths(&paths)
+            .any(|dir| exts.iter().any(|ext| dir.join(format!("{program}{ext}")).is_file()))
     })
+}
+
+/// How the user starts this program in a terminal: its name, or its full path when it is not on PATH
+/// (a plugin or `npx` install).
+pub fn cli() -> &'static str {
+    static CLI: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    CLI.get_or_init(|| {
+        let name = env!("CARGO_PKG_NAME");
+        match std::env::current_exe() {
+            Ok(exe) if !on_path(name) => quoted(&exe),
+            _ => name.to_owned(),
+        }
+    })
+}
+
+fn quoted(path: &Path) -> String {
+    let path = path.display().to_string();
+    if path.contains(char::is_whitespace) { format!("\"{path}\"") } else { path }
 }
 
 /// Reads one secret from the keychain; stdout/stderr are never logged.
@@ -463,6 +492,12 @@ fn open_new(path: &Path) -> Result<std::fs::File> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_path_with_spaces_is_quoted() {
+        assert_eq!(quoted(Path::new("/opt/amr")), "/opt/amr");
+        assert_eq!(quoted(Path::new("/my apps/amr")), "\"/my apps/amr\"");
+    }
 
     fn temp_home() -> std::path::PathBuf {
         let home = std::env::temp_dir().join(format!("ai-media-router-test-{}", uuid::Uuid::new_v4().simple()));

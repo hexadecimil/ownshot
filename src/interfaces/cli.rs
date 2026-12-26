@@ -915,7 +915,7 @@ fn read_key(name: &str) -> Result<String> {
         }
         #[cfg(not(unix))]
         {
-            bail!("pipe the key in instead, e.g. `Get-Clipboard | ai-media-router keys set {name}`");
+            bail!("pipe the key in instead, e.g. `Get-Clipboard | {} keys set {name}`", crate::config::cli());
         }
     } else {
         let mut buf = String::new();

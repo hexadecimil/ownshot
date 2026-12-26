@@ -138,7 +138,7 @@ impl Provider {
         let mut missing = auth.missing();
         missing.extend(self.missing_base_env());
         if self.mode() == Mode::Live && !missing.is_empty() && self.spec.auth.kind == AuthKind::Oauth {
-            bail!("{}: not signed in: run `ai-media-router login {}`", self.spec.key, self.spec.key);
+            bail!("{}: not signed in: run `{} login {}`", self.spec.key, crate::config::cli(), self.spec.key);
         }
         if self.mode() == Mode::Live && !missing.is_empty() {
             bail!(
@@ -581,7 +581,7 @@ impl Provider {
         let text = format!("{e} {e:?}").to_lowercase();
         let signed_out = ["authorization required", "auth required", "authrequired", "refresh token was rejected", "tokenrefreshrejected"];
         if signed_out.iter().any(|m| text.contains(m)) {
-            anyhow!("not signed in or the session expired: run `ai-media-router login {}`", self.spec.key)
+            anyhow!("not signed in or the session expired: run `{} login {}`", crate::config::cli(), self.spec.key)
         } else {
             anyhow!("MCP server {uri}: {e}")
         }

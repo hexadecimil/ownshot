@@ -39,7 +39,7 @@ impl Authenticator {
         match self.auth.kind {
             AuthKind::Command => {
                 let overridden = self.auth.env.first().is_some_and(|v| self.env.get(v).is_some());
-                if overridden || on_path(&self.auth.command[0]) {
+                if overridden || crate::config::on_path(&self.auth.command[0]) {
                     Vec::new()
                 } else {
                     vec![self.auth.env.first().cloned().unwrap_or_else(|| self.auth.command[0].clone())]
@@ -185,22 +185,6 @@ async fn run_command(command: &[String]) -> Result<String> {
         bail!("{} printed no token", command.join(" "));
     }
     Ok(token)
-}
-
-fn on_path(program: &str) -> bool {
-    let exts: Vec<String> = if cfg!(windows) {
-        std::env::var("PATHEXT")
-            .unwrap_or_else(|_| ".EXE;.CMD;.BAT".into())
-            .split(';')
-            .map(str::to_owned)
-            .collect()
-    } else {
-        vec![String::new()]
-    };
-    std::env::var_os("PATH").is_some_and(|paths| {
-        std::env::split_paths(&paths)
-            .any(|dir| exts.iter().any(|ext| dir.join(format!("{program}{ext}")).is_file()))
-    })
 }
 
 #[cfg(test)]

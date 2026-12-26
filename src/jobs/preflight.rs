@@ -111,7 +111,7 @@ pub async fn preflight(app: &App, p: &GenerateParams) -> Preflight {
             missing => checks.add(
                 "keys",
                 Level::Fail,
-                format!("run `ai-media-router keys set {}` in a terminal (list_keys shows the exact command); picked up without restart", missing.join(", ")),
+                format!("run `{} keys set {}` in a terminal (list_keys shows the exact command); picked up without restart", crate::config::cli(), missing.join(", ")),
             ),
         }
     }
@@ -359,7 +359,7 @@ pub async fn doctor(app: &App, p: DoctorParams) -> Doctor {
         checks.add(
             "providers",
             Level::Fail,
-            "no provider has its key set: run `ai-media-router keys set <NAME>` in a terminal (list_keys shows every name and command)".to_owned(),
+            format!("no provider has its key set: run `{} keys set <NAME>` in a terminal (list_keys shows every name and command)", crate::config::cli()),
         );
     } else {
         checks.add("providers", Level::Ok, format!("{} configured: {}", configured.len(), configured.join(", ")));

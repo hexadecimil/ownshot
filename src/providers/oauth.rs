@@ -296,7 +296,7 @@ pub(crate) async fn manager(home: &Path, key: &str, auth: &Auth, base_url: &str)
     let resource = auth.resource.as_deref().unwrap_or(base_url);
     let (mut manager, _) = resolve(home, name, resource, config::current_store(home, name)).await?;
     if !manager.initialize_from_store().await.map_err(|e| anyhow!("OAuth session: {e}"))? {
-        bail!("not signed in: run `ai-media-router login {key}`");
+        bail!("not signed in: run `{} login {key}`", config::cli());
     }
     Ok(manager)
 }
@@ -519,7 +519,7 @@ async fn await_callback(
             Callback::Refused { error, description } => {
                 respond(&mut stream, "400 Bad Request", "sign-in was refused").await?;
                 let why = description.map(|d| format!(": {d}")).unwrap_or_default();
-                bail!("{name}: sign-in was refused: {error}{why} — try again with `ai-media-router login {name}`");
+                bail!("{name}: sign-in was refused: {error}{why} — try again with `{} login {name}`", config::cli());
             }
             Callback::Code { code, state, iss } => {
                 match manager.exchange_code_for_token_with_issuer(&code, &state, iss.as_deref()).await {
@@ -529,7 +529,7 @@ async fn await_callback(
                     }
                     Err(e) => {
                         respond(&mut stream, "400 Bad Request", "sign-in failed").await?;
-                        bail!("{name}: token exchange failed: {e} — sign in again with `ai-media-router login {name}`");
+                        bail!("{name}: token exchange failed: {e} — sign in again with `{} login {name}`", config::cli());
                     }
                 }
             }

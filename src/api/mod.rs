@@ -774,26 +774,25 @@ fn oauth_provider_key(app: &App, name: &str) -> Option<String> {
         .map(|p| p.spec.key.clone())
 }
 
-/// The sign-in command for an OAuth provider, with `--home` like the other hints.
-fn login_command(app: &App, key: &str) -> String {
-    let mut command = format!("ai-media-router login {key}");
+/// `args` as a terminal command, with `--home` when this process uses a non-default directory.
+fn terminal_command(app: &App, args: &str) -> String {
+    let mut command = format!("{} {args}", config::cli());
     if default_home().as_deref() != Some(app.home.as_path()) {
         command.push_str(&format!(" --home '{}'", app.home.display()));
     }
     command
 }
 
-/// The `keys set` command for `name`, with `--home` when this process uses a non-default directory.
-/// An OAuth session slot gets its `login` command instead.
+fn login_command(app: &App, key: &str) -> String {
+    terminal_command(app, &format!("login {key}"))
+}
+
+/// The `keys set` command for `name`; an OAuth session slot gets its `login` command instead.
 pub fn set_command(app: &App, name: &str) -> String {
-    if let Some(key) = oauth_provider_key(app, name) {
-        return login_command(app, &key);
+    match oauth_provider_key(app, name) {
+        Some(key) => login_command(app, &key),
+        None => terminal_command(app, &format!("keys set {name}")),
     }
-    let mut command = format!("ai-media-router keys set {name}");
-    if default_home().as_deref() != Some(app.home.as_path()) {
-        command.push_str(&format!(" --home '{}'", app.home.display()));
-    }
-    command
 }
 
 /// Which keys exist, whether each is set and how to set it; never a key value.
@@ -915,7 +914,7 @@ pub async fn test_key(app: &App, p: ProviderParams) -> Result<KeyTest> {
         Err(e) => {
             let error = format!("{e:#}");
             if crate::jobs::failures::classify(&error, provider.spec.error_kinds()) == ErrorKind::Auth {
-                let command = credential_name(&provider).map_or_else(|| "ai-media-router keys set NAME".to_owned(), |n| set_command(app, &n));
+                let command = credential_name(&provider).map_or_else(|| terminal_command(app, "keys set NAME"), |n| set_command(app, &n));
                 let hint = format!("the provider refused the key: create a new one at {} and run {command}", provider.spec.docs);
                 return Ok(KeyTest { provider: key, result: "refused".into(), detail: None, hint });
             }
@@ -1485,7 +1484,7 @@ pub async fn check_spec(app: &App, p: CheckSpecParams) -> Result<SpecCheck> {
                 hint.push_str(" Fix the tool steps named in tool_problems so their arguments match the server's inputSchema.");
             }
         } else {
-            hint.push_str(&format!(" Sign in with `ai-media-router login {}` to check its tools against the live server.", spec.key));
+            hint.push_str(&format!(" Sign in with `{} login {}` to check its tools against the live server.", config::cli(), spec.key));
         }
     }
     Ok(SpecCheck { key: Some(spec.key), valid: true, error: None, fixtures: results, requests, tool_problems, hint })

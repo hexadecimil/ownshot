@@ -5,7 +5,7 @@ use directories::ProjectDirs;
 use tokio::sync::OnceCell;
 
 use crate::{
-    config::Env,
+    config::{self, Env},
     db::Db,
     pricing::catalog::{self, PriceRow},
     providers::{Provider, Providers, Registry},
@@ -75,15 +75,17 @@ impl App {
         let missing = provider.missing_env();
         if !missing.is_empty() && provider.spec.auth.kind == crate::providers::spec::AuthKind::Oauth {
             bail!(
-                "provider `{key}` is not signed in: run `ai-media-router login {key}` in a terminal (a browser opens to \
-                 sign in to the account); picked up without restart"
+                "provider `{key}` is not signed in: run `{} login {key}` in a terminal (a browser opens to \
+                 sign in to the account); picked up without restart",
+                config::cli()
             );
         }
         if !missing.is_empty() {
             return Err(anyhow!(
-                "provider `{key}` is not configured: run `ai-media-router keys set {}` in a terminal (the value is \
+                "provider `{key}` is not configured: run `{} keys set {}` in a terminal (the value is \
                  read from a hidden prompt, never from the conversation), or set it in the environment; picked up \
                  without restart",
+                config::cli(),
                 missing.join(", ")
             ));
         }
