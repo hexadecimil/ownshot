@@ -61,7 +61,7 @@ skills/ai-media-router/SKILL.md         the agent skill, also the MCP resource a
 
 - Keep a PR to one change, with a commit message that says what changed and why.
 - Run the three checks above before pushing.
-- Update `README.md`, `docs/` or `skills/ai-media-router/SKILL.md` when behaviour an agent or user relies on changes,
+- Update `docs/` or `skills/ai-media-router/SKILL.md` when behaviour an agent or user relies on changes,
   and add a line under **Unreleased** in [`CHANGELOG.md`](CHANGELOG.md).
 
 By contributing you agree that your work is released under the [MIT License](LICENSE) and that you follow the

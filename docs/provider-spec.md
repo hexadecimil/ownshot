@@ -173,7 +173,7 @@ first matching hint is appended as `— fix: <hint>` to step errors and poll fai
 
 ### `[errors.kinds]` (optional)
 
-A failed job gets an `error_kind` (see the README). The built-in patterns cover
+A failed job gets an `error_kind` (see the [reference](reference.md#when-a-job-fails)). The built-in patterns cover
 common wording ("content policy", "insufficient", "rate limit", ...); a provider
 with its own wording adds text patterns per kind, matched case-insensitively as
 substrings of the error, before the built-in ones and before the HTTP status:
