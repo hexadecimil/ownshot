@@ -33,6 +33,7 @@ First release of this fork of [jutsuhq/ai-media-router](https://github.com/jutsu
 
 ### Fixed
 
+- Gemini video jobs report why they failed, so a blocked prompt is no longer taken for a retryable error.
 - Hints show a command that runs when the program is not on `PATH`.
 - A macOS keychain write longer than `security -i` accepts is refused with a `--store file` hint instead
   of storing a truncated value.
