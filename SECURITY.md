@@ -3,7 +3,7 @@
 ## Reporting a vulnerability
 
 Please report vulnerabilities privately through
-[GitHub Security Advisories](https://github.com/jutsuhq/ai-media-router/security/advisories/new),
+[GitHub Security Advisories](https://github.com/hexadecimil/ai-media-router/security/advisories/new),
 not in a public issue. Include the version (`ai-media-router --version` or the commit), how you run it
 (stdio MCP, `serve`, Docker) and the steps to reproduce.
 

@@ -8,8 +8,8 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 COPY docker-bin/${TARGETARCH}/ai-media-router /usr/local/bin/ai-media-router
 
-LABEL io.modelcontextprotocol.server.name="io.github.jutsuhq/ai-media-router"
-LABEL org.opencontainers.image.source="https://github.com/jutsuhq/ai-media-router"
+LABEL io.modelcontextprotocol.server.name="io.github.hexadecimil/ai-media-router"
+LABEL org.opencontainers.image.source="https://github.com/hexadecimil/ai-media-router"
 LABEL org.opencontainers.image.description="MCP server + REST API for AI image and video generation across 40+ providers"
 LABEL org.opencontainers.image.licenses="MIT"
 

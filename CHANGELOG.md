@@ -7,8 +7,18 @@ between minor versions; an older library is refused with a message rather than m
 
 ## [Unreleased]
 
+## [0.2.0]
+
+First release of this fork of [jutsuhq/ai-media-router](https://github.com/jutsuhq/ai-media-router).
+
 ### Added
 
+- Plugins for Claude Code and Codex, and `npx -y github:hexadecimil/ai-media-router` for other MCP clients. The
+  launcher downloads the release binary once and checks it against `SHA256SUMS`.
+- OpenAI provider (GPT Image, generate and edit).
+- Inline uploads, used for Gemini references, with a hosted upload when the request would be too large.
+- Images are scaled down to the provider's `max_image_side` before upload.
+- `list_uploads` and `delete_uploads` for the files a provider keeps, and the `|keep` placeholder suffix.
 - Account sign-in: `ai-media-router login <provider>` and `logout <provider>` for specs with
   `[auth] type = "oauth"` (OAuth 2.1 with PKCE, discovery and client registration, a loopback callback).
   The session is stored like a key and refreshes itself; `list_keys` and `get_provider` show `signed_in`,
@@ -17,8 +27,13 @@ between minor versions; an older library is refused with a message rather than m
   `[auth_check]` and `[upload]`; `check_spec` reports `tool_problems` against the live tools when signed in.
 - A built-in `higgsfield-account` provider: Higgsfield's MCP server with the signed-in account, paid in credits.
 
+### Changed
+
+- Linux binaries run on glibc 2.35 and later (Ubuntu 22.04, Debian 12), instead of 2.39.
+
 ### Fixed
 
+- Hints show a command that runs when the program is not on `PATH`.
 - A macOS keychain write longer than `security -i` accepts is refused with a `--store file` hint instead
   of storing a truncated value.
 
@@ -50,5 +65,6 @@ First public release.
 - CI on Linux, macOS and Windows with an end-to-end MCP check against emulated providers; release builds
   for five targets and a container image on GHCR.
 
-[Unreleased]: https://github.com/jutsuhq/ai-media-router/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/hexadecimil/ai-media-router/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/hexadecimil/ai-media-router/releases/tag/v0.2.0
 [0.1.0]: https://github.com/jutsuhq/ai-media-router/releases/tag/v0.1.0

@@ -1,11 +1,11 @@
 [package]
 name = "ai-media-router"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 description = "MCP server + REST API for AI image and video generation across 40+ providers, with your own keys and a local asset library"
 license = "MIT"
-repository = "https://github.com/jutsuhq/ai-media-router"
-homepage = "https://github.com/jutsuhq/ai-media-router"
+repository = "https://github.com/hexadecimil/ai-media-router"
+homepage = "https://github.com/hexadecimil/ai-media-router"
 readme = "README.md"
 rust-version = "1.89"
 keywords = ["mcp", "ai", "video-generation", "image-generation", "agents"]

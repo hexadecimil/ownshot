@@ -1,17 +1,17 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.jutsuhq/ai-media-router",
+  "name": "io.github.hexadecimil/ai-media-router",
   "title": "AI Media Router",
   "description": "Image and video generation across 40+ providers with your own keys, plus a local asset library.",
   "repository": {
-    "url": "https://github.com/jutsuhq/ai-media-router",
+    "url": "https://github.com/hexadecimil/ai-media-router",
     "source": "github"
   },
-  "version": "0.1.0",
+  "version": "0.2.0",
   "packages": [
     {
       "registryType": "oci",
-      "identifier": "ghcr.io/jutsuhq/ai-media-router:v0.1.0",
+      "identifier": "ghcr.io/hexadecimil/ai-media-router:v0.2.0",
       "transport": {
         "type": "stdio"
       },
