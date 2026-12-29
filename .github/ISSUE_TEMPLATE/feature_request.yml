@@ -1,12 +1,12 @@
 name: Feature request
-description: A new operation, provider, or change to how the router behaves.
+description: A new operation, provider, or change to how Ownshot behaves.
 labels: [enhancement]
 body:
   - type: textarea
     id: problem
     attributes:
       label: What you are trying to do
-      description: The workflow or agent task, and where the router gets in the way today.
+      description: The workflow or agent task, and where Ownshot gets in the way today.
     validations:
       required: true
   - type: textarea

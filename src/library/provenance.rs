@@ -18,10 +18,10 @@ use crate::{
 };
 
 /// PNG text keyword; also the start of `generator`.
-pub const KEY: &str = "ai-media-router";
-const GENERATOR: &str = concat!("ai-media-router/", env!("CARGO_PKG_VERSION"));
+pub const KEY: &str = "ownshot";
+const GENERATOR: &str = concat!("ownshot/", env!("CARGO_PKG_VERSION"));
 /// Serialized provenance starts with this, which tells our JPEG comments from others.
-const MARK: &[u8] = b"{\"generator\":\"ai-media-router";
+const MARK: &[u8] = b"{\"generator\":\"ownshot";
 const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
 const VIDEO: &[&str] = &["mp4", "mov", "webm"];
 /// JPEG segment length limit; Windows limits the ffmpeg command line to 32767 characters.
@@ -30,7 +30,7 @@ const ARG_MAX: usize = 30000;
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct Provenance {
-    /// `ai-media-router/<version>` that wrote the file.
+    /// `ownshot/<version>` that wrote the file.
     pub generator: String,
     pub job_id: String,
     pub provider: String,
@@ -50,7 +50,7 @@ pub struct Provenance {
 pub struct Imported {
     #[serde(flatten)]
     pub asset: Asset,
-    /// Provenance found in the file (written by ai-media-router); null for other files.
+    /// Provenance found in the file (written by ownshot); null for other files.
     pub provenance: Option<Provenance>,
     /// Parents named in the provenance that are not in this library; importing them links them up.
     pub missing_parents: Vec<String>,
@@ -153,7 +153,7 @@ fn strip_url(url: &str) -> String {
     format!("{scheme}://{}", &rest[host_start..])
 }
 
-/// Provenance written by ai-media-router, if the file carries one.
+/// Provenance written by ownshot, if the file carries one.
 pub async fn read(app: &App, path: &Path, ext: &str) -> Option<Provenance> {
     let ext = ext.to_ascii_lowercase();
     let text = match ext.as_str() {
@@ -269,7 +269,7 @@ fn split_nul(b: &[u8]) -> Option<(&[u8], &[u8])> {
     Some((&b[..i], &b[i + 1..]))
 }
 
-/// The PNG with one iTXt chunk `ai-media-router` = `json` right after IHDR, replacing older ones.
+/// The PNG with one iTXt chunk `ownshot` = `json` right after IHDR, replacing older ones.
 pub fn png_with(data: &[u8], json: &str) -> Option<Vec<u8>> {
     let chunks = png_chunks(data)?;
     let (ihdr, rest) = chunks.split_first().filter(|(c, _)| c.kind == b"IHDR")?;

@@ -94,7 +94,7 @@ pub struct KeyStatus {
     pub source: Option<String>,
     /// `…` plus the last 4 characters; never the value.
     pub masked: Option<String>,
-    /// For the user to run in a terminal, e.g. `ai-media-router keys set KIE_API_KEY`.
+    /// For the user to run in a terminal, e.g. `ownshot keys set KIE_API_KEY`.
     pub set_command: String,
     /// For an OAuth session slot: whether the account is signed in (null for plain keys).
     pub signed_in: Option<bool>,
@@ -530,7 +530,7 @@ pub struct ImportAssetParams {
     pub path: String,
     /// Space-separated tags, e.g. "character hero".
     pub tags: Option<String>,
-    /// Description used for search; defaults to the prompt stored in the file by ai-media-router.
+    /// Description used for search; defaults to the prompt stored in the file by ownshot.
     pub prompt: Option<String>,
 }
 

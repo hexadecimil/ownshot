@@ -35,13 +35,13 @@ impl App {
             .with_context(|| format!("cannot create {}", assets_dir.display()))?;
 
         let http = reqwest::Client::builder()
-            .user_agent(concat!("ai-media-router/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("ownshot/", env!("CARGO_PKG_VERSION")))
             .connect_timeout(Duration::from_secs(15))
             .read_timeout(Duration::from_secs(120))
             .build()?;
 
         Ok(Self {
-            db: Db::open(&home.join("ai-media-router.db"))?,
+            db: Db::open(&home.join("ownshot.db"))?,
             providers: Arc::new(Providers::load(&home, &http)?),
             http,
             assets_dir,
@@ -102,7 +102,7 @@ impl App {
 
 /// Where data lives when `--home` is not given.
 pub fn default_home() -> Option<PathBuf> {
-    ProjectDirs::from("", "jutsu", "ai-media-router").map(|dirs| dirs.data_dir().to_owned())
+    ProjectDirs::from("", "", "ownshot").map(|dirs| dirs.data_dir().to_owned())
 }
 
 /// Lookup miss, reported as 404 by the REST API.

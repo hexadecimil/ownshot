@@ -1,10 +1,10 @@
 {
-  "name": "ai-media-router",
-  "description": "AI Media Router",
+  "name": "ownshot",
+  "description": "Ownshot",
   "owner": { "name": "hexadecimil", "url": "https://github.com/hexadecimil" },
   "plugins": [
     {
-      "name": "ai-media-router",
+      "name": "ownshot",
       "source": "./",
       "description": "Generate images and video from your agent across 40+ providers, with your own keys and a local library",
       "category": "media"

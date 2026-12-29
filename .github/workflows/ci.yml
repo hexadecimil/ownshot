@@ -26,7 +26,7 @@ jobs:
       - run: cargo test --locked
       - name: MCP end-to-end against emulated providers
         if: runner.os == 'Linux'
-        run: cargo build --locked && python3 scripts/emulate.py --bin target/debug/ai-media-router
+        run: cargo build --locked && python3 scripts/emulate.py --bin target/debug/ownshot
 
   audit:
     runs-on: ubuntu-latest

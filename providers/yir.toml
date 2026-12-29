@@ -23,7 +23,7 @@ Upload: generation endpoints reject base64/data URLs, so the Files API is
 used: POST /v1/files {files: [{name, media_type, size}]} -> PUT
 files[0].upload.parts[0].url -> POST /v1/files/{id}/complete {} -> file id.
 Single-part uploads only (fine for references). After completion the file is
-`processing` until `ready`, and the docs say to wait for ready; AI Media Router
+`processing` until `ready`, and the docs say to wait for ready; Ownshot
 does not wait, so a job submitted immediately may be rejected. How a file id
 is referenced in generation input is not documented on the files pages.
 """

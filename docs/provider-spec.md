@@ -2,7 +2,7 @@
 
 Every provider is one TOML file in `providers/<key>.toml`. The generic engine
 (`src/providers/engine.rs`) runs it; adding a provider never needs Rust code.
-Files in `<AI_MEDIA_ROUTER_HOME>/providers/*.toml` are loaded at runtime too and
+Files in `<OWNSHOT_HOME>/providers/*.toml` are loaded at runtime too and
 override built-in ones with the same `key`; they are re-read within a second of
 changing, without a restart.
 
@@ -31,12 +31,12 @@ needs a rebuild or restart.
 
 | Step | MCP tool | CLI |
 |---|---|---|
-| 1. See what the provider really returned | `get_job {job_id, debug: true}` | `ai-media-router jobs <id> --debug` |
-| 2. Read the active spec | `get_spec {provider}` | `ai-media-router spec show <key>` |
-| 3. Edit the TOML, then check it | `check_spec {spec, model, input}` | `ai-media-router spec check <key> --file x.toml --model … --input '{…}'` |
-| 4. Activate it | `save_spec {spec}` | `ai-media-router spec save x.toml` |
-| 5. Run a real generation | `generate` | `ai-media-router generate … --wait` |
-| Undo | `reset_spec {provider}` | `ai-media-router spec reset <key>` |
+| 1. See what the provider really returned | `get_job {job_id, debug: true}` | `ownshot jobs <id> --debug` |
+| 2. Read the active spec | `get_spec {provider}` | `ownshot spec show <key>` |
+| 3. Edit the TOML, then check it | `check_spec {spec, model, input}` | `ownshot spec check <key> --file x.toml --model … --input '{…}'` |
+| 4. Activate it | `save_spec {spec}` | `ownshot spec save x.toml` |
+| 5. Run a real generation | `generate` | `ownshot generate … --wait` |
+| Undo | `reset_spec {provider}` | `ownshot spec reset <key>` |
 
 1. **Errors say where to look.** Every step error starts with
    `<key> <step> (<builtin providers/<key>.toml | override <path>>)` and names the
@@ -55,7 +55,7 @@ needs a rebuild or restart.
    renders the exact requests a generation would send. Variables later steps
    capture appear as `<id from submit /data/taskId>`; pass `vars` to fill them.
 4. **`save_spec`** writes `<home>/providers/<key>.toml` (or the override file
-   already in use) and reloads every AI Media Router process using that home. It
+   already in use) and reloads every Ownshot process using that home. It
    refuses `command` auth that differs from the built-in spec, and is disabled for
    `serve` on a non-loopback address unless `--allow-spec-writes` is given.
 5. **Make the fix stick.** Copy the override into the repo's `providers/<key>.toml`
@@ -116,7 +116,7 @@ A pointer of `""` means the whole body.
 | `basic` | `env = ["USER", "PASS"]` | HTTP basic auth |
 | `jwt_hs256` | `env = ["ACCESS", "SECRET"]`, optional `ttl_secs` (default 1800) | `Authorization: Bearer <JWT{iss: ACCESS, exp, nbf}>` signed with SECRET |
 | `command` | `command = ["gcloud", "auth", "print-access-token"]`, optional `env` (token override) | `Authorization: Bearer <stdout>`, cached 30 min |
-| `oauth` | `env = ["SESSION_SLOT"]`, optional `resource` (default `base_url`), optional `scope` (default `"openid email offline_access"`) | `Authorization: Bearer <access token>` on MCP tool steps, after `ai-media-router login <key>` |
+| `oauth` | `env = ["SESSION_SLOT"]`, optional `resource` (default `base_url`), optional `scope` (default `"openid email offline_access"`) | `Authorization: Bearer <access token>` on MCP tool steps, after `ownshot login <key>` |
 | `none` | optional `env` | nothing; use with `[headers]` templates like `Authorization = "Key {{env.ID}}:{{env.SECRET}}"`. Listed `env` vars still gate "configured" |
 
 `optional = true` (any type) sends the credentials only when every `env` variable is
@@ -127,7 +127,7 @@ A provider counts as configured when every `env` variable of `[auth]` is set
 (for `command`: the command exists or the env override is set), or when every
 variable of some route's `auth` is set.
 
-`oauth` signs in to an account instead of reading a key. `ai-media-router login <key>` discovers
+`oauth` signs in to an account instead of reading a key. `ownshot login <key>` discovers
 the authorization server from the resource's metadata (RFC 9728, then RFC 8414), registers a client
 once (RFC 7591), runs the authorization-code flow with PKCE S256 through a loopback callback
 (127.0.0.1 port 41687, 53419 or 60871), and checks `state` and the issuer (RFC 9207). Every
@@ -425,6 +425,6 @@ outputs = ["/data/resultJson#/resultUrls"]
 [upload]
 type = "multipart"
 url = "https://kieai.redpandaai.co/api/file-stream-upload"
-fields = { uploadPath = "ai-media-router", fileName = "{{file_name}}" }
+fields = { uploadPath = "ownshot", fileName = "{{file_name}}" }
 result = "/data/downloadUrl"
 ```

@@ -3,11 +3,11 @@
 
 Starts a local HTTP server that answers like every provider spec says its API
 answers, points a scratch home at it through spec overrides (https://host ->
-http://127.0.0.1:port/h/<key>/host), launches `ai-media-router mcp` over stdio
+http://127.0.0.1:port/h/<key>/host), launches `ownshot mcp` over stdio
 and drives it the way an agent would: every tool, and one generation through
 every route of every provider, plus a replay of each recorded fixture over HTTP.
 
-    python3 scripts/emulate.py [--bin target/release/ai-media-router] [--only kie,fal]
+    python3 scripts/emulate.py [--bin target/release/ownshot] [--only kie,fal]
 
 Exit code 1 when anything failed. Standard library only (Python 3.11+).
 """
@@ -1005,7 +1005,7 @@ class Tour:
         mcp, check = self.mcp, self.check
         tools = {t["name"] for t in mcp.request("tools/list")["tools"]}
         check(f"tools/list ({len(tools)} tools)", lambda: need(len(tools) >= 50, sorted(tools)))
-        check("serverInfo name", lambda: need(mcp.server_info["name"] == "ai-media-router", mcp.server_info))
+        check("serverInfo name", lambda: need(mcp.server_info["name"] == "ownshot", mcp.server_info))
 
         providers = check("list_providers", lambda: mcp.call("list_providers"))
         if providers:
@@ -1082,9 +1082,9 @@ class Tour:
 
         def resources():
             uris = [r["uri"] for r in mcp.request("resources/list")["resources"]]
-            need("ai-media-router://guide" in uris and "ai-media-router://providers/kie" in uris, uris[:5])
-            guide = mcp.request("resources/read", {"uri": "ai-media-router://guide"})["contents"][0]["text"]
-            need(guide.startswith("---") and "name: ai-media-router" in guide[:40], guide[:80])
+            need("ownshot://guide" in uris and "ownshot://providers/kie" in uris, uris[:5])
+            guide = mcp.request("resources/read", {"uri": "ownshot://guide"})["contents"][0]["text"]
+            need(guide.startswith("---") and "name: ownshot" in guide[:40], guide[:80])
         check("resources/list + read", resources, area="protocol")
 
         check("set_budget", lambda: mcp.call("set_budget", {"name": "session", "limit_usd": 1.0}))
@@ -1357,7 +1357,7 @@ class Tour:
         check("prompts/get chain recipe", lambda: need("still → clip" in prompt("recipe:fox chain", vars) and "get_batch" in prompt("recipe:fox chain", vars), "no steps"))
 
         def resource():
-            text = mcp.request("resources/read", {"uri": "ai-media-router://recipes/fox%20chain"})["contents"][0]["text"]
+            text = mcp.request("resources/read", {"uri": "ownshot://recipes/fox%20chain"})["contents"][0]["text"]
             need("{{step:still}}" in text, text[:300])
         check("resource recipes/<chain>", resource)
 
@@ -1459,7 +1459,7 @@ def account_flow(mcp, report, home, bin, stub, key):
     def check(case, fn):
         return report.check("account", case, fn)
 
-    env = dict(os.environ, AI_MEDIA_ROUTER_HOME=home)
+    env = dict(os.environ, OWNSHOT_HOME=home)
 
     def signed_out():
         p = mcp.call("get_provider", {"provider": key})
@@ -1631,7 +1631,7 @@ def account_flow(mcp, report, home, bin, stub, key):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    exe = "ai-media-router.exe" if os.name == "nt" else "ai-media-router"
+    exe = "ownshot.exe" if os.name == "nt" else "ownshot"
     ap.add_argument("--bin", default=os.path.join(ROOT, "target", "release", exe))
     ap.add_argument("--only", help="comma-separated provider keys")
     ap.add_argument("--keep", action="store_true", help="keep the scratch home")
@@ -1642,7 +1642,7 @@ def main():
     threading.Thread(target=emu.serve_forever, daemon=True).start()
     stub = AccountServer()
     threading.Thread(target=stub.serve_forever, daemon=True).start()
-    home = tempfile.mkdtemp(prefix="ai-media-router-emulate-")
+    home = tempfile.mkdtemp(prefix="ownshot-emulate-")
     os.makedirs(os.path.join(home, "providers"))
 
     specs = {}
@@ -1674,7 +1674,7 @@ def main():
         f.write("[env]\n" + "".join(f"{k} = {json.dumps(v)}\n" for k, v in sorted(env.items())))
 
     proc_env = {k: v for k, v in os.environ.items() if k not in env}
-    proc_env.update({"AI_MEDIA_ROUTER_HOME": home, "RUST_LOG": "warn"})
+    proc_env.update({"OWNSHOT_HOME": home, "RUST_LOG": "warn"})
     report = Report()
     mcp = Mcp([os.path.abspath(args.bin), "mcp"], proc_env)
     print(f"server {mcp.server_info}, emulator {emu.base}, home {home}\n", flush=True)

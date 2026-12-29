@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in the router itself does not work as documented.
+description: Something in Ownshot itself does not work as documented.
 labels: [bug]
 body:
   - type: markdown
@@ -9,7 +9,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: Output of `ai-media-router --version`, or the commit you built.
+      description: Output of `ownshot --version`, or the commit you built.
     validations:
       required: true
   - type: dropdown
@@ -43,5 +43,5 @@ body:
     id: doctor
     attributes:
       label: Doctor output
-      description: Output of `ai-media-router doctor`, if relevant.
+      description: Output of `ownshot doctor`, if relevant.
       render: text

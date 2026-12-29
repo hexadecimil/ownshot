@@ -60,7 +60,7 @@ representative at an online or offline event.
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
 reported to the community leaders responsible for enforcement privately, through
-a [private report](https://github.com/hexadecimil/ai-media-router/security/advisories/new)
+a [private report](https://github.com/hexadecimil/ownshot/security/advisories/new)
 on this repository or by contacting the [hexadecimil](https://github.com/hexadecimil) maintainer directly.
 All complaints will be reviewed and investigated promptly and fairly.
 

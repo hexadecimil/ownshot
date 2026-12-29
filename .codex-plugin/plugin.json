@@ -1,9 +1,9 @@
 {
-  "name": "ai-media-router",
+  "name": "ownshot",
   "version": "0.2.0",
   "description": "Generate images and video from your agent across 40+ providers, with your own keys and a local library",
   "author": { "name": "hexadecimil", "url": "https://github.com/hexadecimil" },
-  "repository": "https://github.com/hexadecimil/ai-media-router",
+  "repository": "https://github.com/hexadecimil/ownshot",
   "license": "MIT",
   "skills": "./skills/",
   "mcpServers": "./.codex-plugin/mcp.json"

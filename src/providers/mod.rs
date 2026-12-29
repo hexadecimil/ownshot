@@ -254,7 +254,7 @@ mod tests {
 
     #[test]
     fn overrides_hot_reload_and_report_problems() {
-        let home = std::env::temp_dir().join(format!("ai-media-router-test-{}", uuid::Uuid::new_v4().simple()));
+        let home = std::env::temp_dir().join(format!("ownshot-test-{}", uuid::Uuid::new_v4().simple()));
         std::fs::create_dir_all(home.join("providers")).unwrap();
         let providers = Providers::load(&home, &reqwest::Client::new()).unwrap();
         assert_eq!(providers.current().get("kie").unwrap().origin.kind(), "builtin");

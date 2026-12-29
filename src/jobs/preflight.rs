@@ -422,7 +422,7 @@ pub async fn doctor(app: &App, p: DoctorParams) -> Doctor {
         checks.add(
             "worker",
             Level::Warn,
-            format!("{overdue} running job(s) not polled for over {OVERDUE_SECS}s: start `ai-media-router mcp` or `serve`, which poll them"),
+            format!("{overdue} running job(s) not polled for over {OVERDUE_SECS}s: start `ownshot mcp` or `serve`, which poll them"),
         );
     }
     if !failures.is_empty() {

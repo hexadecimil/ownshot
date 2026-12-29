@@ -32,7 +32,7 @@ impl ServerHandler for Server {
     fn get_info(&self) -> ServerConfig {
         let capabilities = ServerCapabilities::builder().enable_tools().enable_prompts().enable_resources().build();
         ServerConfig::new(capabilities)
-            .with_server_info(Implementation::new("ai-media-router", env!("CARGO_PKG_VERSION")))
+            .with_server_info(Implementation::new("ownshot", env!("CARGO_PKG_VERSION")))
             .with_instructions(INSTRUCTIONS.to_owned())
     }
 
@@ -80,8 +80,8 @@ const INSTRUCTIONS: &str = "Generate images and video through the user's own pro
         retry {attempts, delay_secs} on generate resubmits after rate_limit, provider_error, network or timeout. \
         reuse: true on generate, run_recipe or batch defaults returns an identical earlier job's outputs at no cost \
         (reused_from names it); an identical call while the first still runs returns that job unless reuse: false.\n\
-        Resources: ai-media-router://guide (this workflow in full), ai-media-router://providers/<key> (spec TOML), \
-        ai-media-router://recipes/<name>.\n\
+        Resources: ownshot://guide (this workflow in full), ownshot://providers/<key> (spec TOML), \
+        ownshot://recipes/<name>.\n\
         Spend caps: set_budget {name, limit_usd}, then generate with budget and offer_id (or estimated_cost_usd); list_budgets shows what is left.\n\
         Cost: estimate_cost {provider, model, input, offer_id} prices a job from the offer (price x input duration or image count) \
         and the median of past jobs; generate {offer_id} stores that estimate on the job. estimate_cost {recipe, vars} sums a recipe's steps.\n\
@@ -112,13 +112,13 @@ const INSTRUCTIONS: &str = "Generate images and video through the user's own pro
         after it) and returns the last step's job; get_batch {batch_id} follows the run. MCP prompts walk through whole \
         workflows (product_shoot, ugc_ad, character_consistency, localization_fanout, fix_provider) and every recipe (recipe:<name>).";
 
-const SCHEME: &str = "ai-media-router://";
-const GUIDE: &str = include_str!("../../skills/ai-media-router/SKILL.md");
+const SCHEME: &str = "ownshot://";
+const GUIDE: &str = include_str!("../../skills/ownshot/SKILL.md");
 
 /// The agent guide, every provider spec and every recipe. Spaces in recipe names are %20.
 fn resources(app: &App) -> Vec<Resource> {
     let guide = Resource::new(format!("{SCHEME}guide"), "guide")
-        .with_description("How to use AI Media Router: setup, generation loop, rules, placeholders, batches, recipes")
+        .with_description("How to use Ownshot: setup, generation loop, rules, placeholders, batches, recipes")
         .with_mime_type("text/markdown");
     let registry = app.registry();
     let specs = registry.iter().map(|p| {
@@ -254,7 +254,7 @@ tools! {
         "Search the local asset library by prompt, tags, description and review notes, optionally within one collection, \
         by review status or minimum rating.";
     import_asset(p: ImportAssetParams).await -> Imported:
-        "Copy a local file into the asset library, e.g. a reference image. Files made by ai-media-router carry their provider, model,         input, job and parent assets: import restores prompt, tags and lineage, and returns that provenance.";
+        "Copy a local file into the asset library, e.g. a reference image. Files made by ownshot carry their provider, model,         input, job and parent assets: import restores prompt, tags and lineage, and returns that provenance.";
     upload_asset(p: UploadAssetParams).await -> Uploaded:
         "Upload a library asset to a provider; returns the reference (URL, file id, data URI or input item) and where to put it in generate input. \
         Usually not needed: \"{{asset:<id>}}\" in generate input does this automatically.";
@@ -329,7 +329,7 @@ tools! {
     check_spec(p: CheckSpecParams).await -> SpecCheck:
         "Check a spec without saving or calling the provider: validates it (pointers, template variables), replays recorded fixtures, and with model/input renders the exact HTTP requests it would send.";
     save_spec(p: SaveSpecParams).await -> SpecSaved:
-        "Save a spec as a local override in <home>/providers/ (or add a new provider). Active immediately in every AI Media Router process; returns the check result.";
+        "Save a spec as a local override in <home>/providers/ (or add a new provider). Active immediately in every Ownshot process; returns the check result.";
     save_snippet(p: SaveSnippetParams) -> Snippet:
         "Create or replace a snippet: a reusable prompt block (brand style, series paragraph, voice) used as \
         \"{{snippet:<name>}}\" inside any string of generate input.";
@@ -366,7 +366,7 @@ mod tests {
 
     #[tokio::test]
     async fn prompts_are_listed_and_rendered_over_mcp() {
-        let home = std::env::temp_dir().join(format!("ai-media-router-prompts-{}", uuid::Uuid::new_v4().simple()));
+        let home = std::env::temp_dir().join(format!("ownshot-prompts-{}", uuid::Uuid::new_v4().simple()));
         let app = App::init(Some(home.clone())).unwrap();
         let recipe = SaveRecipeParams {
             name: "teaser".into(),
@@ -432,17 +432,17 @@ mod tests {
         assert!(init["result"]["capabilities"]["resources"].is_object(), "{init}");
         let list = request("resources/list", json!({})).await;
         let uris: Vec<&str> = list["result"]["resources"].as_array().unwrap().iter().map(|r| r["uri"].as_str().unwrap()).collect();
-        for uri in ["ai-media-router://guide", "ai-media-router://providers/kie", "ai-media-router://recipes/teaser"] {
+        for uri in ["ownshot://guide", "ownshot://providers/kie", "ownshot://recipes/teaser"] {
             assert!(uris.contains(&uri), "{uri} missing: {uris:?}");
         }
         let mut read = async |uri: &str| request("resources/read", json!({ "uri": uri })).await;
-        let guide = read("ai-media-router://guide").await;
+        let guide = read("ownshot://guide").await;
         assert!(guide["result"]["contents"][0]["text"].as_str().unwrap().contains("preflight"), "{guide}");
-        let spec = read("ai-media-router://providers/kie").await;
+        let spec = read("ownshot://providers/kie").await;
         assert!(spec["result"]["contents"][0]["text"].as_str().unwrap().contains("key = \"kie\""), "{spec}");
-        let recipe = read("ai-media-router://recipes/teaser").await;
+        let recipe = read("ownshot://recipes/teaser").await;
         assert!(recipe["result"]["contents"][0]["text"].as_str().unwrap().contains("{{var:subject}} at dusk"), "{recipe}");
-        let missing = read("ai-media-router://recipes/nope").await;
+        let missing = read("ownshot://recipes/nope").await;
         assert!(missing["error"]["message"].as_str().unwrap().contains("nope"), "{missing}");
         std::fs::remove_dir_all(&home).ok();
     }

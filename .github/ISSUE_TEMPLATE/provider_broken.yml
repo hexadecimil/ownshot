@@ -13,7 +13,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: Output of `ai-media-router --version`, or the commit you built.
+      description: Output of `ownshot --version`, or the commit you built.
     validations:
       required: true
   - type: textarea

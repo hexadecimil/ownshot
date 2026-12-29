@@ -21,7 +21,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="assets/architecture-light.svg">
-    <img alt="How it works: 1. your AI agent asks for an image or video with one tool call; 2. the router checks price and budget, fills in references and submits to one of 44 providers with your key; 3. the result comes back; 4. it is saved in your local library and the agent gets a local file path. Your keys, no middleman, budgets before spending, nothing gets lost." src="assets/architecture-light.svg" width="100%">
+    <img alt="How it works: 1. your AI agent asks for an image or video with one tool call; 2. Ownshot checks price and budget, fills in references and submits to one of 44 providers with your key; 3. the result comes back; 4. it is saved in your local library and the agent gets a local file path. Your keys, no middleman, budgets before spending, nothing gets lost." src="assets/architecture-light.svg" width="100%">
   </picture>
 </p>
 
@@ -29,62 +29,62 @@
 
 Add keys in a terminal. The value is read from a hidden prompt, or from stdin, and never passes
 through an agent or a tool call. Ask your agent which keys are missing: it gives you the exact command.
-Installed as a plugin or with `npx`, the program is not on your `PATH`: write `npx -y github:hexadecimil/ai-media-router` in place of `ai-media-router`.
+Installed as a plugin or with `npx`, the program is not on your `PATH`: write `npx -y github:hexadecimil/ownshot` in place of `ownshot`.
 
 ```bash
-ai-media-router keys set KIE_API_KEY
-pbpaste | ai-media-router keys set FAL_KEY
+ownshot keys set KIE_API_KEY
+pbpaste | ownshot keys set FAL_KEY
 ```
 
-On Windows there is no hidden prompt: pipe the value in (`Get-Clipboard | ai-media-router keys set FAL_KEY`).
+On Windows there is no hidden prompt: pipe the value in (`Get-Clipboard | ownshot keys set FAL_KEY`).
 
 `--store auto` (the default) keeps the secret in the OS keychain (macOS keychain, Linux Secret Service
 via `secret-tool`) when one is available, else in `<home>/config.toml` under `[env]`, written atomically
 with mode 0600; `--store keychain` or `--store file` forces one. In `config.toml` a keychain-held key
-appears as `FAL_KEY = "keychain:ai-media-router/<id>"`, with no secret in the file. The process
+appears as `FAL_KEY = "keychain:ownshot/<id>"`, with no secret in the file. The process
 environment still overrides both, and keys apply without a restart.
 
-`ai-media-router keys list` shows every key variable, which providers use it, whether it is set, its source
+`ownshot keys list` shows every key variable, which providers use it, whether it is set, its source
 (environment, keychain or config file), its last four characters and the exact `keys set` command.
-`ai-media-router keys test kie` makes a free auth check where its spec defines `auth_check`: accepted, refused,
-inconclusive, not_supported or not_configured. `ai-media-router keys remove FAL_KEY` deletes a key.
+`ownshot keys test kie` makes a free auth check where its spec defines `auth_check`: accepted, refused,
+inconclusive, not_supported or not_configured. `ownshot keys remove FAL_KEY` deletes a key.
 
 **Or sign in to an account.** `higgsfield-account` uses your Higgsfield account and its credits instead of
 an API key (the `higgsfield` provider is the API key pair, billed in USD):
 
 ```bash
-ai-media-router login higgsfield-account
+ownshot login higgsfield-account
 ```
 
 A browser opens to sign in (`--no-browser` prints the URL instead); the command listens on 127.0.0.1 only
 until the sign-in finishes or five minutes pass. The session is stored like a key, in the keychain or
-`config.toml`, and refreshes itself; `ai-media-router logout higgsfield-account` signs out. Agents see
+`config.toml`, and refreshes itself; `ownshot logout higgsfield-account` signs out. Agents see
 only whether you are signed in, never a token. Budgets count USD: a job paid in credits counts its
 `estimated_cost_usd`, as kie's credit-billed jobs do.
 
-`<home>` is set by `--home` or `AI_MEDIA_ROUTER_HOME`. By default it is the OS data dir: `~/Library/Application Support/jutsu.ai-media-router` on macOS, `%APPDATA%\jutsu\ai-media-router\data` on Windows, `~/.local/share/ai-media-router` on Linux. `ai-media-router providers` lists every provider and the env vars it still needs.
+`<home>` is set by `--home` or `OWNSHOT_HOME`. By default it is the OS data dir: `~/Library/Application Support/ownshot` on macOS, `%APPDATA%\ownshot\data` on Windows, `~/.local/share/ownshot` on Linux. `ownshot providers` lists every provider and the env vars it still needs.
 
 ## Running it
 
 | Mode | Command |
 |---|---|
-| MCP over stdio (one process per agent session) | `ai-media-router mcp` |
-| HTTP: REST `/v1/*` and MCP `/mcp` | `ai-media-router serve --bind 127.0.0.1:8787` |
-| CLI | `ai-media-router prices seedance --res 1080p`, `generate`, `jobs`, `assets`, … (`--help`) |
+| MCP over stdio (one process per agent session) | `ownshot mcp` |
+| HTTP: REST `/v1/*` and MCP `/mcp` | `ownshot serve --bind 127.0.0.1:8787` |
+| CLI | `ownshot prices seedance --res 1080p`, `generate`, `jobs`, `assets`, … (`--help`) |
 
-`serve` refuses a non-loopback address unless `AI_MEDIA_ROUTER_TOKEN` is set. Then every request needs `Authorization: Bearer <token>`, and `save_spec` / `reset_spec` stay disabled unless `--allow-spec-writes` is given.
+`serve` refuses a non-loopback address unless `OWNSHOT_TOKEN` is set. Then every request needs `Authorization: Bearer <token>`, and `save_spec` / `reset_spec` stay disabled unless `--allow-spec-writes` is given.
 
 ## Presets and extras
 
 A preset is a saved single generation; `--input` merges over its input field by field:
 
 ```bash
-ai-media-router recipes save video-draft --provider fal --model <model> --input '{"prompt": "…"}' --budget ad
-ai-media-router generate --recipe video-draft --input '{"prompt": "a bottle on wet stone"}'
+ownshot recipes save video-draft --provider fal --model <model> --input '{"prompt": "…"}' --budget ad
+ownshot generate --recipe video-draft --input '{"prompt": "a bottle on wet stone"}'
 ```
 
 The preset supplies provider, model, input, save_to, offer and budget; fields given in the call win.
-`ai-media-router recipes list` shows the presets.
+`ownshot recipes list` shows the presets.
 
 **Optional extras:**
 
@@ -100,7 +100,7 @@ The preset supplies provider, model, input, save_to, offer and budget; fields gi
 sequenceDiagram
     autonumber
     participant A as Agent
-    participant R as AI Media Router
+    participant R as Ownshot
     participant P as Provider
     participant L as Library
     A->>R: list_recipes
@@ -153,12 +153,12 @@ stateDiagram-v2
 
 Every generated file carries where it came from, so a file shared, moved or restored from a backup
 still knows its history without the database. Saved outputs get one JSON record: `generator`
-(router version), `job_id`, `provider`, `model`, `input` (snippets expanded, `{{asset:…}}` / `{{ref:…}}`
+(Ownshot version), `job_id`, `provider`, `model`, `input` (snippets expanded, `{{asset:…}}` / `{{ref:…}}`
 placeholders kept), `prompt` and `parents` (the asset ids the job read).
 
 | Format | Where | Writer |
 |---|---|---|
-| PNG | `iTXt` chunk `ai-media-router` | built in |
+| PNG | `iTXt` chunk `ownshot` | built in |
 | JPEG | `COM` segment | built in |
 | MP4, MOV, WebM | `comment` tag, stream copy (no re-encode) | ffmpeg; skipped without it |
 | WebP, GIF, audio, others | not written | |
@@ -177,7 +177,7 @@ job's file unique, so two jobs returning identical bytes no longer share one ass
 
 ## Production pipelines
 
-Single generations are rarely the deliverable. The router supports the whole production loop: lock what must not change, fan out variants, keep only the good takes, chain stills into video, and finish locally.
+Single generations are rarely the deliverable. Ownshot supports the whole production loop: lock what must not change, fan out variants, keep only the good takes, chain stills into video, and finish locally.
 
 ```mermaid
 flowchart LR
@@ -279,7 +279,7 @@ flowchart LR
 - **Failures.** A failed step fails every step after it, with an error that names the failed step.
 - **Money.** Each generation step carries its own `estimated_cost_usd` or `offer_id`. With `budget`, the sum of all steps is admitted before anything is submitted, as for a batch. `preflight {recipe, vars}` checks every step (checks named `<step>/<check>`) and `estimate_cost {recipe, vars}` lists each step's price and the sum.
 - **From lineage.** `save_recipe {name, from_job: <final job>, chain: true}` (or `from_asset`) walks back through the jobs that made its inputs, down to imported files and references, and saves them as steps; their job and asset ids become `{{step:…}}`. Without `chain` it copies that one job, as before.
-- **Variables and prompts.** `{{var:<name>}}` works in any step. Every recipe is the MCP prompt `recipe:<name>`, which lists its steps and variables, and the resource `ai-media-router://recipes/<name>`.
+- **Variables and prompts.** `{{var:<name>}}` works in any step. Every recipe is the MCP prompt `recipe:<name>`, which lists its steps and variables, and the resource `ownshot://recipes/<name>`.
 
 ## Costs and budgets
 
@@ -352,7 +352,7 @@ Every failed job carries `error_kind`, `retryable` and a `hint` with what to do 
 | `error_kind` | Retryable | What the agent should do |
 |---|---|---|
 | `moderation` | no | Rewrite the prompt or replace the input image |
-| `auth` | no | Set the key with `ai-media-router keys set <NAME>` in a terminal, or sign in again with `ai-media-router login <provider>` for an account provider (`get_provider` shows what is missing) |
+| `auth` | no | Set the key with `ownshot keys set <NAME>` in a terminal, or sign in again with `ownshot login <provider>` for an account provider (`get_provider` shows what is missing) |
 | `quota` | no | Top up with the provider, or switch provider |
 | `invalid_input` | no | Compare with `get_provider`'s example and docs |
 | `not_found` | no | Check the model id against `model_hint` |
@@ -454,7 +454,7 @@ The same operations exist as MCP tools, REST endpoints and CLI commands. They ar
 <details>
 <summary><b>Media operations (ffmpeg, local, free)</b></summary>
 
-Each result is a new asset made by a finished job with provider `local`, so lineage, history and `save_to` treat it like a generation. Without ffmpeg these tools fail with install instructions. CLI: `ai-media-router media frame|reframe|trim|concat|overlay|mux`.
+Each result is a new asset made by a finished job with provider `local`, so lineage, history and `save_to` treat it like a generation. Without ffmpeg these tools fail with install instructions. CLI: `ownshot media frame|reframe|trim|concat|overlay|mux`.
 
 | MCP tool | REST | Purpose |
 |---|---|---|
@@ -496,7 +496,7 @@ Each result is a new asset made by a finished job with provider `local`, so line
 
 </details>
 
-**For agents.** [`skills/ai-media-router/SKILL.md`](../skills/ai-media-router/SKILL.md) is a ready agent skill: setup, the generation loop, rules on money and failures, placeholders, batches and recipes. Copy it into your agent's skills folder. The MCP server exposes it as the resource `ai-media-router://guide`, along with every provider spec (`ai-media-router://providers/<key>`) and recipe (`ai-media-router://recipes/<name>`). [AGENTS.md](../AGENTS.md) is for agents working on this repository.
+**For agents.** [`skills/ownshot/SKILL.md`](../skills/ownshot/SKILL.md) is a ready agent skill: setup, the generation loop, rules on money and failures, placeholders, batches and recipes. Copy it into your agent's skills folder. The MCP server exposes it as the resource `ownshot://guide`, along with every provider spec (`ownshot://providers/<key>`) and recipe (`ownshot://recipes/<name>`). [AGENTS.md](../AGENTS.md) is for agents working on this repository.
 
 ## Fixing a provider whose API changed
 
@@ -516,11 +516,11 @@ flowchart LR
 
 | Step | MCP | CLI |
 |---|---|---|
-| See the raw exchange | `get_job {job_id, debug: true}` | `ai-media-router jobs <id> --debug` |
-| Read the spec | `get_spec {provider}` | `ai-media-router spec show kie` |
-| Check an edit | `check_spec {spec, model, input}` | `ai-media-router spec check kie --file kie.toml --model … --input '{…}'` |
-| Activate | `save_spec {spec}` | `ai-media-router spec save kie.toml` |
-| Undo | `reset_spec {provider}` | `ai-media-router spec reset kie` |
+| See the raw exchange | `get_job {job_id, debug: true}` | `ownshot jobs <id> --debug` |
+| Read the spec | `get_spec {provider}` | `ownshot spec show kie` |
+| Check an edit | `check_spec {spec, model, input}` | `ownshot spec check kie --file kie.toml --model … --input '{…}'` |
+| Activate | `save_spec {spec}` | `ownshot spec save kie.toml` |
+| Undo | `reset_spec {provider}` | `ownshot spec reset kie` |
 
 Error messages already point at the broken field. For example: `kie submit (builtin providers/kie.toml): capture id pointer /data/taskId matched nothing in the response: {…}`.
 
@@ -588,7 +588,7 @@ flowchart TB
 
 ```
 <home>/
-  ai-media-router.db   jobs, assets, references, collections, lineage, batches, budgets,
+  ownshot.db   jobs, assets, references, collections, lineage, batches, budgets,
                        embeddings, snippets, recipes, upload cache (schema: src/db/schema.sql)
   assets/              files, named by content hash
   assets/previews/     JPEG previews
@@ -612,7 +612,7 @@ cargo test
 - runs the engine and the API end to end against a mock provider.
 
 ```bash
-python3 scripts/emulate.py --bin "$PWD/target/debug/ai-media-router"
+python3 scripts/emulate.py --bin "$PWD/target/debug/ownshot"
 ```
 
 `scripts/emulate.py` runs the real binary as an MCP server over stdio against a local emulator of every provider. The emulator answers the way each spec says that API answers. It checks:
@@ -626,7 +626,7 @@ python3 scripts/emulate.py --bin "$PWD/target/debug/ai-media-router"
 
 ## Compared with other ways to generate from an agent
 
-| | One provider's own MCP server (for example fal's or Replicate's) | A local ComfyUI | AI Media Router |
+| | One provider's own MCP server (for example fal's or Replicate's) | A local ComfyUI | Ownshot |
 |---|---|---|---|
 | Providers | That one | Models you run yourself | 44 providers, plus your ComfyUI as one of them |
 | Price comparison | Its own prices | Free per job, your GPU | Catalog prices across providers, before the agent picks |
@@ -634,4 +634,4 @@ python3 scripts/emulate.py --bin "$PWD/target/debug/ai-media-router"
 | Where results end up | That provider's storage or URLs | Your ComfyUI output folder | A local library: search, ratings, references, lineage |
 | Account | That provider's | None | None of ours: your keys go straight to each provider |
 
-AI Media Router is not a hosted gateway like OpenRouter: there is no account, no balance and no markup, and OpenRouter itself is one of the providers it calls. It does not route to the cheapest provider by itself either; it shows prices and the agent or you choose.
+Ownshot is not a hosted gateway like OpenRouter: there is no account, no balance and no markup, and OpenRouter itself is one of the providers it calls. It does not route to the cheapest provider by itself either; it shows prices and the agent or you choose.

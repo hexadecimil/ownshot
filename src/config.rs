@@ -157,7 +157,7 @@ pub struct Removed {
 fn keychain_service(home: &Path) -> String {
     use sha2::Digest;
     let digest = sha2::Sha256::digest(home.to_string_lossy().as_bytes());
-    format!("ai-media-router/{}", &hex::encode(digest)[..12])
+    format!("ownshot/{}", &hex::encode(digest)[..12])
 }
 
 /// The OS keychain when one is available, else `None`.
@@ -250,7 +250,7 @@ fn keychain_store(service: &str, account: &str, value: &str) -> Result<()> {
     } else {
         (
             "secret-tool",
-            vec!["store".to_owned(), "--label".to_owned(), format!("ai-media-router {account}"), "service".to_owned(), service.to_owned(), "account".to_owned(), account.to_owned()],
+            vec!["store".to_owned(), "--label".to_owned(), format!("ownshot {account}"), "service".to_owned(), service.to_owned(), "account".to_owned(), account.to_owned()],
             value.to_owned(),
         )
     };
@@ -510,7 +510,7 @@ mod tests {
     }
 
     fn temp_home() -> std::path::PathBuf {
-        let home = std::env::temp_dir().join(format!("ai-media-router-test-{}", uuid::Uuid::new_v4().simple()));
+        let home = std::env::temp_dir().join(format!("ownshot-test-{}", uuid::Uuid::new_v4().simple()));
         std::fs::create_dir_all(&home).unwrap();
         home
     }

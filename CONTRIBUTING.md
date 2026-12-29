@@ -1,4 +1,4 @@
-# Contributing to AI Media Router
+# Contributing to Ownshot
 
 Thanks for helping. Bug reports, broken-provider reports, new provider specs and code changes are all welcome.
 Coding agents should also read [`AGENTS.md`](AGENTS.md); this file follows it.
@@ -19,7 +19,7 @@ You also need Python 3 for the emulator.
 ```bash
 cargo clippy --all-targets --locked -- -D warnings
 cargo test --locked
-cargo build --locked && python3 scripts/emulate.py --bin target/debug/ai-media-router
+cargo build --locked && python3 scripts/emulate.py --bin target/debug/ownshot
 ```
 
 `scripts/emulate.py` (stdlib only) drives the real binary over MCP against emulated provider APIs and covers
@@ -40,7 +40,7 @@ src/
   providers/         TOML spec engine: spec.rs schema, engine.rs HTTP steps, fixtures.rs, auth.rs
   db/                connection setup (mod.rs) and the whole schema (schema.sql)
 providers/*.toml, providers/fixtures/   built-in specs and recorded exchanges, embedded at build time
-skills/ai-media-router/SKILL.md         the agent skill, also the MCP resource ai-media-router://guide
+skills/ownshot/SKILL.md         the agent skill, also the MCP resource ownshot://guide
 ```
 
 ## Rules
@@ -61,7 +61,7 @@ skills/ai-media-router/SKILL.md         the agent skill, also the MCP resource a
 
 - Keep a PR to one change, with a commit message that says what changed and why.
 - Run the three checks above before pushing.
-- Update `docs/` or `skills/ai-media-router/SKILL.md` when behaviour an agent or user relies on changes,
+- Update `docs/` or `skills/ownshot/SKILL.md` when behaviour an agent or user relies on changes,
   and add a line under **Unreleased** in [`CHANGELOG.md`](CHANGELOG.md).
 
 By contributing you agree that your work is released under the [MIT License](LICENSE) and that you follow the

@@ -2,22 +2,22 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-wordmark-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/logo-wordmark-light.svg">
-    <img alt="AI Media Router" src="docs/assets/logo-wordmark-light.svg" width="430">
+    <img alt="Ownshot" src="docs/assets/logo-wordmark-light.svg" width="260">
   </picture>
 </h1>
 
 <p align="center">
-  <strong>An open-source MCP server for AI video generation and images across 40+ providers, with your own keys and a local library that remembers everything.</strong>
+  <strong>Seedance, Kling, Veo and Nano Banana from Claude or Codex.<br>Your keys, no subscription, no GPU.</strong>
 </p>
 
 <p align="center">
-  <a href="https://github.com/hexadecimil/ai-media-router/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/hexadecimil/ai-media-router/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="https://github.com/hexadecimil/ai-media-router/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/hexadecimil/ai-media-router?sort=semver"></a>
+  <a href="https://github.com/hexadecimil/ownshot/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/hexadecimil/ownshot/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/hexadecimil/ownshot/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/hexadecimil/ownshot?sort=semver"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
   <a href="https://modelcontextprotocol.io"><img alt="MCP server" src="https://img.shields.io/badge/MCP-server-14B8A6.svg"></a>
 </p>
 
-An MCP server that lets Claude, Codex, Cursor or any MCP client generate images and video with Seedance, Kling, Veo, Wan, FLUX, GPT Image, Nano Banana and more. The agent compares prices, stays within a budget, and gets every result as a local file it can reuse as a reference or chain into the next shot. You pay each provider directly, with your own keys.
+An open-source MCP server that lets Claude, Codex, Cursor or any MCP client generate images and video with 40+ providers. The agent compares prices, stays within a budget, and gets every result as a local file it can reuse as a reference or chain into the next shot. You pay each provider directly, with your own keys.
 
 <p align="center">
   <img alt="A photo of a trail shoe on a garage floor becomes three shots of a runner wearing it on a misty ridge, for $1.62" src="docs/assets/demo.webp" width="760">
@@ -32,21 +32,21 @@ An MCP server that lets Claude, Codex, Cursor or any MCP client generate images 
 Claude Code:
 
 ```bash
-claude plugin marketplace add hexadecimil/ai-media-router
-claude plugin install ai-media-router@ai-media-router
+claude plugin marketplace add hexadecimil/ownshot
+claude plugin install ownshot@ownshot
 ```
 
 Codex:
 
 ```bash
-codex plugin marketplace add hexadecimil/ai-media-router
-codex plugin add ai-media-router@ai-media-router
+codex plugin marketplace add hexadecimil/ownshot
+codex plugin add ownshot@ownshot
 ```
 
 opencode:
 
 ```bash
-opencode mcp add ai-media-router -- npx -y github:hexadecimil/ai-media-router mcp
+opencode mcp add ownshot -- npx -y github:hexadecimil/ownshot mcp
 ```
 
 Claude Desktop, Cursor and other clients with an `mcpServers` block:
@@ -54,9 +54,9 @@ Claude Desktop, Cursor and other clients with an `mcpServers` block:
 ```json
 {
   "mcpServers": {
-    "ai-media-router": {
+    "ownshot": {
       "command": "npx",
-      "args": ["-y", "github:hexadecimil/ai-media-router", "mcp"]
+      "args": ["-y", "github:hexadecimil/ownshot", "mcp"]
     }
   }
 }
@@ -65,28 +65,28 @@ Claude Desktop, Cursor and other clients with an `mcpServers` block:
 <details>
 <summary>Without Node.js</summary>
 
-Take a binary from the [releases page](https://github.com/hexadecimil/ai-media-router/releases) (Linux, macOS, Windows), build it with Rust 1.89 or later, or run the container (`/data` holds the library):
+Take a binary from the [releases page](https://github.com/hexadecimil/ownshot/releases) (Linux, macOS, Windows), build it with Rust 1.89 or later, or run the container (`/data` holds the library):
 
 ```bash
-cargo install --git https://github.com/hexadecimil/ai-media-router
-docker run -i --rm -v ai-media-router:/data -e KIE_API_KEY ghcr.io/hexadecimil/ai-media-router
+cargo install --git https://github.com/hexadecimil/ownshot
+docker run -i --rm -v ownshot:/data -e KIE_API_KEY ghcr.io/hexadecimil/ownshot
 ```
 
-Then register the command `ai-media-router mcp` in your client, with the binary's full path if the client does not see your shell's `PATH`.
+Then register the command `ownshot mcp` in your client, with the binary's full path if the client does not see your shell's `PATH`.
 
 </details>
 
 **2. Add a key.** Ask your agent which keys are missing: it gives you the command to run in a terminal. The value is read from a hidden prompt and never goes through the agent.
 
 ```bash
-npx -y github:hexadecimil/ai-media-router keys set FAL_KEY
+npx -y github:hexadecimil/ownshot keys set FAL_KEY
 ```
 
 **3. Ask.** For example: "find the cheapest Seedance 2.5 offer at 720p among my providers and make a 5-second clip of a paper boat on a rainy street".
 
 ## Why
 
-| Without it | With AI Media Router |
+| Without it | With Ownshot |
 |---|---|
 | Every provider has its own API, auth, polling and output format | One `generate` → `get_job` loop for all 44; providers are TOML files |
 | Result URLs expire after hours or days | Every output is downloaded at once, content-hashed, indexed, previewed |
@@ -97,7 +97,7 @@ npx -y github:hexadecimil/ai-media-router keys set FAL_KEY
 
 ## Supported providers
 
-44 built-in provider specs (Higgsfield has two), each a TOML file in [`providers/`](providers) with recorded fixtures. `ai-media-router providers` lists them with the env vars each one still needs.
+44 built-in provider specs (Higgsfield has two), each a TOML file in [`providers/`](providers) with recorded fixtures. `ownshot providers` lists them with the env vars each one still needs.
 
 | Kind | Providers (key) |
 |---|---|

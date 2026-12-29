@@ -1,11 +1,11 @@
 {
   "mcpServers": {
-    "ai-media-router": {
+    "ownshot": {
       "command": "node",
-      "args": ["./launcher/ai-media-router.mjs", "mcp"],
+      "args": ["./launcher/ownshot.mjs", "mcp"],
       "cwd": ".",
       "env_vars": [
-        "AI_MEDIA_ROUTER_HOME",
+        "OWNSHOT_HOME",
         "DBUS_SESSION_BUS_ADDRESS",
         "XDG_CACHE_HOME",
         "XDG_DATA_HOME",

@@ -35,5 +35,5 @@ outputs = ["/data/resultJson#/resultUrls"]
 [upload]
 type = "multipart"
 url = "https://kieai.redpandaai.co/api/file-stream-upload"
-fields = { uploadPath = "ai-media-router", fileName = "{{file_name}}" }
+fields = { uploadPath = "ownshot", fileName = "{{file_name}}" }
 result = "/data/downloadUrl"

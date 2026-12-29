@@ -68,7 +68,7 @@ mod tests {
 
     #[test]
     fn fresh_schema_reopens_and_refuses_other_versions() {
-        let dir = std::env::temp_dir().join(format!("ai-media-router-db-{}", new_id()));
+        let dir = std::env::temp_dir().join(format!("ownshot-db-{}", new_id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("t.db");
         let db = Db::open(&path).unwrap();

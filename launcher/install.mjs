@@ -17,7 +17,7 @@ const targets = {
   "win32-x64": "x86_64-pc-windows-msvc",
 };
 
-export const binary = join(cacheDir(), "ai-media-router", version, windows ? "ai-media-router.exe" : "ai-media-router");
+export const binary = join(cacheDir(), "ownshot", version, windows ? "ownshot.exe" : "ownshot");
 
 function cacheDir() {
   if (windows) return process.env.LOCALAPPDATA ?? join(homedir(), "AppData", "Local");
@@ -34,7 +34,7 @@ async function download(url) {
 async function install() {
   const target = targets[`${process.platform}-${process.arch}`];
   if (!target) throw new Error(`no binary for ${process.platform}-${process.arch}; build it with cargo install --git ${repo}`);
-  const name = `ai-media-router-v${version}-${target}`;
+  const name = `ownshot-v${version}-${target}`;
   const archive = name + (windows ? ".zip" : ".tar.gz");
   const release = `${repo}/releases/download/v${version}`;
 
@@ -54,7 +54,7 @@ async function install() {
     const tar = windows ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar";
     const { status, error } = spawnSync(tar, ["-xf", archive], { cwd: work, stdio: ["ignore", "ignore", "inherit"] });
     if (status !== 0) throw error ?? new Error(`cannot extract ${archive}`);
-    const extracted = join(work, name, windows ? "ai-media-router.exe" : "ai-media-router");
+    const extracted = join(work, name, windows ? "ownshot.exe" : "ownshot");
     chmodSync(extracted, 0o755);
     try {
       renameSync(extracted, binary);
@@ -69,7 +69,7 @@ async function install() {
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   await install().catch((error) => {
-    console.error(`ai-media-router: install failed: ${error.message}`);
+    console.error(`ownshot: install failed: ${error.message}`);
     process.exit(1);
   });
 }

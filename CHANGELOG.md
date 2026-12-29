@@ -13,13 +13,13 @@ First release of this fork of [jutsuhq/ai-media-router](https://github.com/jutsu
 
 ### Added
 
-- Plugins for Claude Code and Codex, and `npx -y github:hexadecimil/ai-media-router` for other MCP clients. The
+- Plugins for Claude Code and Codex, and `npx -y github:hexadecimil/ownshot` for other MCP clients. The
   launcher downloads the release binary once and checks it against `SHA256SUMS`.
 - OpenAI provider (GPT Image, generate and edit).
 - Inline uploads, used for Gemini references, with a hosted upload when the request would be too large.
 - Images are scaled down to the provider's `max_image_side` before upload.
 - `list_uploads` and `delete_uploads` for the files a provider keeps, and the `|keep` placeholder suffix.
-- Account sign-in: `ai-media-router login <provider>` and `logout <provider>` for specs with
+- Account sign-in: `ownshot login <provider>` and `logout <provider>` for specs with
   `[auth] type = "oauth"` (OAuth 2.1 with PKCE, discovery and client registration, a loopback callback).
   The session is stored like a key and refreshes itself; `list_keys` and `get_provider` show `signed_in`,
   `account` and the `login` command, and no tool takes a token.
@@ -29,6 +29,8 @@ First release of this fork of [jutsuhq/ai-media-router](https://github.com/jutsu
 
 ### Changed
 
+- Renamed from AI Media Router to Ownshot: the command is `ownshot`, the variables are `OWNSHOT_HOME` and
+  `OWNSHOT_TOKEN`, and the library lives in a new folder with `ownshot.db`.
 - Linux binaries run on glibc 2.35 and later (Ubuntu 22.04, Debian 12), instead of 2.39.
 
 ### Fixed
@@ -61,11 +63,11 @@ First public release.
   previews, collection export, ffprobe metadata and local ffmpeg edits.
 - Provenance embedded in generated files and restored on import.
 - Prompt blocks and recipes, served as MCP prompts; a recipe can hold a whole chain and run with one call.
-- The agent skill `skills/ai-media-router/SKILL.md`, also served as the MCP resource `ai-media-router://guide`.
-- `serve` refuses a non-loopback bind unless `AI_MEDIA_ROUTER_TOKEN` is set.
+- The agent skill `skills/ownshot/SKILL.md`, also served as the MCP resource `ownshot://guide`.
+- `serve` refuses a non-loopback bind unless `OWNSHOT_TOKEN` is set.
 - CI on Linux, macOS and Windows with an end-to-end MCP check against emulated providers; release builds
   for five targets and a container image on GHCR.
 
-[Unreleased]: https://github.com/hexadecimil/ai-media-router/compare/v0.2.0...HEAD
-[0.2.0]: https://github.com/hexadecimil/ai-media-router/releases/tag/v0.2.0
+[Unreleased]: https://github.com/hexadecimil/ownshot/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/hexadecimil/ownshot/releases/tag/v0.2.0
 [0.1.0]: https://github.com/jutsuhq/ai-media-router/releases/tag/v0.1.0

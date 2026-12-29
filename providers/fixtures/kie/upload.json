@@ -11,7 +11,7 @@
         "method": "POST",
         "url": "https://kieai.redpandaai.co/api/file-stream-upload",
         "body": {
-          "uploadPath": "ai-media-router",
+          "uploadPath": "ownshot",
           "fileName": "ref.png",
           "file": "<file ref.png, image/png, 7 bytes>"
         }
@@ -24,8 +24,8 @@
           "msg": "File uploaded successfully",
           "data": {
             "fileName": "ref.png",
-            "filePath": "ai-media-router/ref.png",
-            "downloadUrl": "https://tempfile.redpandaai.co/kieai/ai-media-router/ref.png",
+            "filePath": "ownshot/ref.png",
+            "downloadUrl": "https://tempfile.redpandaai.co/kieai/ownshot/ref.png",
             "fileSize": 7,
             "mimeType": "image/png"
           }
@@ -34,6 +34,6 @@
     }
   ],
   "expect": {
-    "reference": "https://tempfile.redpandaai.co/kieai/ai-media-router/ref.png"
+    "reference": "https://tempfile.redpandaai.co/kieai/ownshot/ref.png"
   }
 }

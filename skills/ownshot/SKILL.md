@@ -1,9 +1,9 @@
 ---
-name: ai-media-router
-description: Generate images and video through the user's own provider API keys with AI Media Router (MCP server `ai-media-router` or the `ai-media-router` CLI), keep results in a local asset library, reuse characters and styles, run batches and chains, and stay within a budget. Use when the user asks to make, vary, extend or edit images or video clips, compare models or prices, or fix a provider integration.
+name: ownshot
+description: Generate images and video through the user's own provider API keys with Ownshot (MCP server `ownshot` or the `ownshot` CLI), keep results in a local asset library, reuse characters and styles, run batches and chains, and stay within a budget. Use when the user asks to make, vary, extend or edit images or video clips, compare models or prices, or fix a provider integration.
 ---
 
-# AI Media Router
+# Ownshot
 
 A local gateway: the user's keys, 40+ providers, one contract. Every result is downloaded into a
 local library with its prompt, cost and lineage. The MCP tools and the CLI do the same things.
@@ -13,11 +13,11 @@ local library with its prompt, cost and lineage. The MCP tools and the CLI do th
 1. `doctor` checks the setup: data directory, database, ffmpeg, which providers have keys, specs.
    A `fail` names what to fix.
 2. `list_keys` shows each key variable, which providers use it, whether it is set, its source and its
-   masked tail. When one is missing, give the user its `set_command` (`ai-media-router keys set FAL_KEY`)
+   masked tail. When one is missing, give the user its `set_command` (`ownshot keys set FAL_KEY`)
    to run in their terminal; never ask for a key value in the chat. Keys apply without a restart.
    `test_key {provider}` makes a free auth check where the spec has one.
    An account provider (`higgsfield-account`: the user's Higgsfield account, paid in credits) has no key:
-   `get_provider` shows `signed_in`, `account` and the `login_command` (`ai-media-router login
+   `get_provider` shows `signed_in`, `account` and the `login_command` (`ownshot login
    higgsfield-account`) for the user to run in their terminal; a browser opens to sign in. You never
    see or pass a token. `logout` signs out.
 3. `list_providers` shows which providers are configured.
@@ -125,7 +125,7 @@ A budget admits the whole batch at once. Follow it with `get_batch {batch_id, wa
 
 ## CLI equivalents
 
-`ai-media-router doctor`, `prices <query> [--all]`, `generate --recipe <name> --input '{…}'` or
+`ownshot doctor`, `prices <query> [--all]`, `generate --recipe <name> --input '{…}'` or
 `generate --provider … --model … --input '{…}' [--dry-run] [--retry 2] [--reuse] --wait`,
 `jobs [id] --wait`, `batch @spec.json --wait`, `recipes save <name> --provider … --model … --input '{…}' [--offer …] [--budget …]`,
 `recipes run <name> --vars '{…}'` (`recipes check` dry-runs it),

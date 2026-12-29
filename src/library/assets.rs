@@ -178,7 +178,7 @@ async fn hash_file(path: &Path) -> Result<(Vec<u8>, i64)> {
 }
 
 /// Copies a local file (e.g. a reference image) into the library; provenance written by
-/// ai-media-router restores its prompt, job and lineage.
+/// ownshot restores its prompt, job and lineage.
 pub async fn import_file(app: &App, src: &Path, tags: &str, prompt: Option<&str>) -> Result<Imported> {
     let tmp = temp_path(app);
     if let Err(e) = tokio::fs::copy(src, &tmp).await {

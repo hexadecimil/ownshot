@@ -22,7 +22,7 @@ struct Home(PathBuf);
 
 impl Home {
     fn new(env: &str) -> Self {
-        let home = std::env::temp_dir().join(format!("ai-media-router-test-{}", uuid::Uuid::new_v4().simple()));
+        let home = std::env::temp_dir().join(format!("ownshot-test-{}", uuid::Uuid::new_v4().simple()));
         std::fs::create_dir_all(&home).unwrap();
         let home = Self(home);
         home.config(env);
@@ -1738,7 +1738,7 @@ async fn jpeg_and_video_carry_provenance() {
     let out = ffmpeg().args(["-v", "error", "-y", "-f", "lavfi", "-i", "color=red:size=16x16", "-frames:v", "1"]).arg(&jpg).output().unwrap();
     assert!(out.status.success());
     let data = std::fs::read(&jpg).unwrap();
-    let json = r#"{"generator":"ai-media-router/0","job_id":"j","provider":"p","model":"m","input":{}}"#;
+    let json = r#"{"generator":"ownshot/0","job_id":"j","provider":"p","model":"m","input":{}}"#;
     let once = provenance::jpeg_with(&data, json).unwrap();
     let twice = provenance::jpeg_with(&once, json).unwrap();
     assert_eq!(once, twice, "an older comment is replaced");

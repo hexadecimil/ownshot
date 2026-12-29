@@ -1,4 +1,4 @@
-//! The `ai-media-router` command line: every operation of `api` as a subcommand, plus the servers.
+//! The `ownshot` command line: every operation of `api` as a subcommand, plus the servers.
 
 use std::{net::SocketAddr, path::PathBuf, time::Duration};
 
@@ -22,7 +22,7 @@ use crate::{
 #[command(version)]
 struct Cli {
     /// Data directory (database, assets, price cache, config.toml, providers/).
-    #[arg(long, global = true, env = "AI_MEDIA_ROUTER_HOME")]
+    #[arg(long, global = true, env = "OWNSHOT_HOME")]
     home: Option<PathBuf>,
     #[command(subcommand)]
     command: Command,
@@ -617,9 +617,9 @@ pub async fn run() -> Result<()> {
             service.waiting().await?;
         }
         Command::Serve { bind, allow_spec_writes } => {
-            let token = app.env().get("AI_MEDIA_ROUTER_TOKEN").map(str::to_owned);
+            let token = app.env().get("OWNSHOT_TOKEN").map(str::to_owned);
             if token.is_none() && !bind.ip().is_loopback() {
-                bail!("set AI_MEDIA_ROUTER_TOKEN before listening on a non-loopback address");
+                bail!("set OWNSHOT_TOKEN before listening on a non-loopback address");
             }
             let mut app = app;
             app.spec_writes = bind.ip().is_loopback() || allow_spec_writes;

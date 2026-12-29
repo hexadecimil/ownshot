@@ -22,7 +22,7 @@ if (!existsSync(binary)) {
 const child = spawn(binary, process.argv.slice(2), { stdio: "inherit" });
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => child.kill(signal));
 child.on("error", (error) => {
-  console.error(`ai-media-router: ${error.message}`);
+  console.error(`ownshot: ${error.message}`);
   process.exit(1);
 });
 child.on("exit", (code, signal) => process.exit(code ?? 128 + constants.signals[signal]));

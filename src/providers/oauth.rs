@@ -347,7 +347,7 @@ async fn client_id(home: &Path, name: &str, metadata: &AuthorizationMetadata, ht
     })?;
     let redirect_uris: Vec<String> = PORTS.iter().map(|p| format!("http://127.0.0.1:{p}/callback")).collect();
     let body = json!({
-        "client_name": "AI Media Router",
+        "client_name": "Ownshot",
         "redirect_uris": redirect_uris,
         "grant_types": ["authorization_code", "refresh_token"],
         "response_types": ["code"],
@@ -539,7 +539,7 @@ async fn await_callback(
 
 async fn respond(stream: &mut tokio::net::TcpStream, status: &str, body: &str) -> Result<()> {
     use tokio::io::AsyncWriteExt;
-    let page = format!("<!doctype html><meta charset=utf-8><title>AI Media Router</title><p>{body}</p>");
+    let page = format!("<!doctype html><meta charset=utf-8><title>Ownshot</title><p>{body}</p>");
     let response = format!(
         "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{page}",
         page.len()
@@ -568,7 +568,7 @@ mod tests {
     use super::*;
 
     fn temp_home() -> PathBuf {
-        let home = std::env::temp_dir().join(format!("ai-media-router-oauth-{}", uuid::Uuid::new_v4().simple()));
+        let home = std::env::temp_dir().join(format!("ownshot-oauth-{}", uuid::Uuid::new_v4().simple()));
         std::fs::create_dir_all(&home).unwrap();
         home
     }

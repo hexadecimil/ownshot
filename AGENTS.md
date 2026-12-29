@@ -1,14 +1,14 @@
-# Working on AI Media Router
+# Working on Ownshot
 
-Notes for coding agents and contributors. To *use* the router, read `skills/ai-media-router/SKILL.md`,
-which is also served as the MCP resource `ai-media-router://guide`.
+Notes for coding agents and contributors. To *use* the router, read `skills/ownshot/SKILL.md`,
+which is also served as the MCP resource `ownshot://guide`.
 
 ## Build and check
 
 ```bash
 cargo clippy --all-targets --locked -- -D warnings
 cargo test --locked
-cargo build --locked && python3 scripts/emulate.py --bin target/debug/ai-media-router
+cargo build --locked && python3 scripts/emulate.py --bin target/debug/ownshot
 ```
 
 `scripts/emulate.py` (stdlib only) drives the real binary over MCP against emulated provider APIs. It
@@ -32,7 +32,7 @@ src/
 providers/*.toml, providers/fixtures/   built-in specs and recorded exchanges, embedded at build time
 .claude-plugin/, .codex-plugin/         plugin manifests; both start launcher/
 launcher/, package.json                 downloads and runs the release binary (also the `npx` entry point)
-skills/ai-media-router/SKILL.md         the agent skill, also the MCP resource ai-media-router://guide
+skills/ownshot/SKILL.md         the agent skill, also the MCP resource ownshot://guide
 ```
 
 ## Rules

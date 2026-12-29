@@ -1,6 +1,6 @@
 # Concept
 
-AI Media Router is generation and visual-memory infrastructure for AI agents. An agent should be able to:
+Ownshot is generation and visual-memory infrastructure for AI agents. An agent should be able to:
 - generate an image or a video with any provider the user pays for;
 - find that result again weeks later;
 - reuse it as a reference for the next generation.
@@ -42,8 +42,8 @@ flowchart LR
    the provider, the step, the spec file and the fix.
 2. **Bring your own keys, no middleman.** Keys stay on the user's machine, in the OS
    keychain or in `<home>/config.toml` with mode 0600. They are set from a terminal
-   (`ai-media-router keys set NAME`) and never pass through the agent conversation:
-   no MCP or REST tool accepts a key value. AI Media Router never resells or proxies
+   (`ownshot keys set NAME`) and never pass through the agent conversation:
+   no MCP or REST tool accepts a key value. Ownshot never resells or proxies
    through its own account.
 3. **The agent chooses.** Prices from the catalog are shown, but there is no
    hidden "cheapest" routing or silent fallback: the agent (or user) picks the
@@ -136,7 +136,7 @@ job to the next shot.
 ```mermaid
 sequenceDiagram
     participant A as Agent
-    participant R as Router
+    participant R as Ownshot
     participant W as Worker
     A->>R: generate still (job S)
     A->>R: generate video, image = {{job:S}}
@@ -275,7 +275,7 @@ woman, cyberpunk jacket".
 ```mermaid
 sequenceDiagram
     participant A as Agent
-    participant R as Router
+    participant R as Ownshot
     participant P as Provider
     A->>R: generate, input image_urls = ["{{ref:hero}}"]
     R->>R: hero → 3 assets (rejected skipped)
@@ -455,7 +455,7 @@ flowchart LR
 
 ```
 <home>/
-  ai-media-router.db   jobs (incl. local media operations), assets, references, collections,
+  ownshot.db   jobs (incl. local media operations), assets, references, collections,
                        lineage, batches, budgets, embeddings, snippets, recipes, upload cache
   assets/              downloaded and imported files, named by content hash; generated
                        files carry their provenance (provider, model, input, job, parents)
@@ -477,5 +477,5 @@ migrations.
 2. Visual similarity through a multimodal embedding endpoint, and sqlite-vec once
    libraries outgrow a brute-force scan.
 3. S3-compatible storage behind the same asset API.
-4. Specs for image providers the catalog lists but the router does not serve yet:
+4. Specs for image providers the catalog lists but Ownshot does not serve yet:
    OpenAI, Black Forest Labs, Recraft, Stability AI, Ideogram.
