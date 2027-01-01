@@ -7,7 +7,7 @@ between minor versions; an older library is refused with a message rather than m
 
 ## [Unreleased]
 
-## [0.2.0]
+## [0.2.0] - 2027-01-01
 
 First release of this fork of [jutsuhq/ai-media-router](https://github.com/jutsuhq/ai-media-router).
 
