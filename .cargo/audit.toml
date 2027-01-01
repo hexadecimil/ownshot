@@ -1,0 +1,4 @@
+[advisories]
+# chrono is unmaintained, with no known vulnerability. It comes from rmcp, oauth2 and schemars only;
+# remove this once rmcp drops it.
+ignore = ["RUSTSEC-2026-0543"]
