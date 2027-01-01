@@ -7,6 +7,8 @@ between minor versions; an older library is refused with a message rather than m
 
 ## [Unreleased]
 
+## [0.2.1] - 2027-01-01
+
 ### Changed
 
 - Documentation checked against the code; `docs/concept.md` keeps only the principles and the roadmap.
@@ -78,6 +80,7 @@ First public release.
 - CI on Linux, macOS and Windows with an end-to-end MCP check against emulated providers; release builds
   for five targets and a container image on GHCR.
 
-[Unreleased]: https://github.com/hexadecimil/ownshot/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/hexadecimil/ownshot/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/hexadecimil/ownshot/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/hexadecimil/ownshot/releases/tag/v0.2.0
 [0.1.0]: https://github.com/jutsuhq/ai-media-router/releases/tag/v0.1.0

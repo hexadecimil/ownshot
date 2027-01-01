@@ -1,6 +1,6 @@
 [package]
 name = "ownshot"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 description = "MCP server + REST API for AI image and video generation across 40+ providers, with your own keys and a local asset library"
 license = "MIT"
