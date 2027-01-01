@@ -1098,6 +1098,12 @@ async fn chained_job_waits_then_submits_with_parent_output() {
     let child = generate(&app, params(input.clone(), None)).await.unwrap();
     assert_eq!((child.status.as_str(), child.waiting_on.clone()), ("waiting", vec![parent.id.clone()]));
     assert!(child.hint.as_deref().unwrap().contains(&parent.id));
+    let with_status = |s: &str| {
+        let p = ListJobsParams { status: Some(s.into()), ..Default::default() };
+        list_jobs(&app, p).unwrap().jobs.into_iter().map(|j| j.id).collect::<Vec<_>>()
+    };
+    assert_eq!(with_status("waiting"), std::slice::from_ref(&child.id));
+    assert_eq!(with_status("running").len(), 2, "running includes the waiting child");
     let created = lease(&app, &child.id);
     until(|| async { (lease(&app, &child.id) > created).then_some(()) }).await;
     assert_eq!(seen.submits.lock().unwrap().len(), 1, "the worker saw the child and kept it waiting while the parent runs");

@@ -1063,6 +1063,7 @@ class Tour:
         check("list_collections", lambda: need(mcp.call("list_collections")["collections"][0]["assets"] == 2, "2 assets"))
         check("remove_from_collection", lambda: mcp.call("remove_from_collection", {"collection": "proj", "asset_ids": [b["id"]]}))
         check("tool error is readable", lambda: refused(mcp, "get_asset", {"asset_id": "nope"}, "no asset"))
+        check("upload_asset", lambda: need(mcp.call("upload_asset", {"provider": "fal", "asset_id": a["id"]})["kind"] == "data_uri", "kind"))
         check("list_uploads", lambda: need(mcp.call("list_uploads", {"provider": "kie"})["provider_files"] is None, "kie cannot list"))
         check("delete_uploads needs delete_url", lambda: refused(mcp, "delete_uploads", {"provider": "kie", "asset_ids": ["x"]}, "delete_url"))
 

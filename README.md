@@ -88,7 +88,7 @@ npx -y github:hexadecimil/ownshot keys set FAL_KEY
 
 | Without it | With Ownshot |
 |---|---|
-| Every provider has its own API, auth, polling and output format | One `generate` → `get_job` loop for all 44; providers are TOML files |
+| Every provider has its own API, auth, polling and output format | One `generate` → `get_job` loop for all of them; providers are TOML files |
 | Result URLs expire after hours or days | Every output is downloaded at once, content-hashed, indexed, previewed |
 | The agent forgets what it made last week | Full-text and similarity search, history, lineage graph, per-model stats |
 | A character or product drifts between shots | Named references fed into every generation with `{{ref:name}}` |
@@ -97,7 +97,7 @@ npx -y github:hexadecimil/ownshot keys set FAL_KEY
 
 ## Supported providers
 
-44 built-in provider specs (Higgsfield has two), each a TOML file in [`providers/`](providers) with recorded fixtures. `ownshot providers` lists them with the env vars each one still needs.
+45 built-in provider specs (Higgsfield has two, ComfyUI is your own server), each a TOML file in [`providers/`](providers), most with recorded fixtures. `ownshot providers` lists them with the env vars each one still needs.
 
 | Kind | Providers (key) |
 |---|---|
@@ -111,7 +111,7 @@ Models are not a fixed list: `model` goes to the provider as written, so a model
 
 - [Reference](docs/reference.md): keys, tools, placeholders, recipes, budgets, errors, architecture
 - [Provider specs](docs/provider-spec.md): add or fix a provider
-- [Concept](docs/concept.md): design and roadmap
+- [Concept](docs/concept.md): principles and roadmap
 - [Contributing](CONTRIBUTING.md)
 
 ## License

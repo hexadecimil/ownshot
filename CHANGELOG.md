@@ -7,6 +7,15 @@ between minor versions; an older library is refused with a message rather than m
 
 ## [Unreleased]
 
+### Changed
+
+- Documentation checked against the code; `docs/concept.md` keeps only the principles and the roadmap.
+
+### Fixed
+
+- `list_jobs {status: "waiting"}` finds waiting jobs instead of returning nothing.
+- `keys set EMBEDDINGS_API_KEY` is accepted.
+
 ## [0.2.0] - 2027-01-01
 
 First release of this fork of [jutsuhq/ai-media-router](https://github.com/jutsuhq/ai-media-router).
@@ -30,7 +39,7 @@ First release of this fork of [jutsuhq/ai-media-router](https://github.com/jutsu
 ### Changed
 
 - Renamed from AI Media Router to Ownshot: the command is `ownshot`, the variables are `OWNSHOT_HOME` and
-  `OWNSHOT_TOKEN`, and the library lives in a new folder with `ownshot.db`.
+  `OWNSHOT_TOKEN`, and the library lives in a new folder with `ownshot.db`. An existing library is not moved.
 - Linux binaries run on glibc 2.35 and later (Ubuntu 22.04, Debian 12), instead of 2.39.
 
 ### Fixed
@@ -64,8 +73,8 @@ First public release.
   previews, collection export, ffprobe metadata and local ffmpeg edits.
 - Provenance embedded in generated files and restored on import.
 - Prompt blocks and recipes, served as MCP prompts; a recipe can hold a whole chain and run with one call.
-- The agent skill `skills/ownshot/SKILL.md`, also served as the MCP resource `ownshot://guide`.
-- `serve` refuses a non-loopback bind unless `OWNSHOT_TOKEN` is set.
+- The agent skill `skills/ai-media-router/SKILL.md`, also served as the MCP resource `ai-media-router://guide`.
+- `serve` refuses a non-loopback bind unless `AI_MEDIA_ROUTER_TOKEN` is set.
 - CI on Linux, macOS and Windows with an end-to-end MCP check against emulated providers; release builds
   for five targets and a container image on GHCR.
 

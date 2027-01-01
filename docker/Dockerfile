@@ -1,5 +1,5 @@
 # Packs the Linux binaries built by .github/workflows/release.yml (docker-bin/<arch>/ownshot).
-# Ubuntu 24.04 matches the glibc of the GitHub runners that build them; ffmpeg makes previews.
+# The binaries are built on Ubuntu 22.04 and run on any later glibc; ffmpeg makes previews.
 FROM ubuntu:24.04
 
 ARG TARGETARCH

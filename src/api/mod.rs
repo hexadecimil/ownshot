@@ -350,7 +350,7 @@ pub struct ListJobsParams {
     pub reference: Option<String>,
     /// Only jobs that read from or wrote into this collection.
     pub collection: Option<String>,
-    /// `running`, `done` or `failed`.
+    /// `running` (includes waiting jobs), `waiting`, `done` or `failed`.
     pub status: Option<String>,
     /// Only failed jobs of this kind, e.g. "moderation" or "rate_limit".
     pub error_kind: Option<ErrorKind>,
@@ -745,7 +745,7 @@ pub fn get_provider(app: &App, p: ProviderParams) -> Result<ProviderInfo> {
 
 /// Every env var any loaded spec reads (`[auth]`, each route's auth, `base_url`), sorted.
 pub fn known_env_names(app: &App) -> BTreeSet<String> {
-    providers_reading_keys(&app.registry()).into_keys().collect()
+    providers_reading_keys(&app.registry()).into_keys().chain(["EMBEDDINGS_API_KEY".to_owned()]).collect()
 }
 
 /// Env var -> the provider keys whose spec reads it; both sorted.

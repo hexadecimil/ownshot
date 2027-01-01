@@ -56,8 +56,8 @@ local library with its prompt, cost and lineage. The MCP tools and the CLI do th
   a failed attempt, so turn it on for cheap or unattended runs.
 - **Repeats.** `reuse: true` on generate, run_recipe or batch defaults returns an identical finished job's outputs
   at no cost (`reused_from` names it). Use it when re-running a pipeline whose steps did not change; leave it off
-  when the user wants a new variant. Calling generate again while the identical first call still runs returns
-  that job (`note` says so); pass `reuse: false` when you really want a second one.
+  when the user wants a new variant. Repeating a call within 5 minutes, same `save_to`, while the first still
+  runs returns that job (`note` says so); later it is a new paid job. Pass `reuse: false` when you really want a second one.
 - **Choosing a model.** `get_stats {provider?, model?}` shows what worked before: done share, failure kinds,
   ratings, cost, seconds.
 - Do not invent model ids. Take them from `get_provider`, its docs link, or a past job (`list_jobs`).
@@ -78,7 +78,7 @@ for a field, or for `inline` providers such as `gemini` a whole input item, so p
 e.g. `{"input": ["{{ref:hero}}", {"type": "text", "text": "…"}]}`.
 
 Inline files travel inside every request. Where a provider can also store files (`gemini`, `openai`:
-`get_provider` shows an `[upload.hosted]`), end a placeholder with `|keep` (`"{{ref:hero|keep}}"`) to
+their specs have an `[upload.hosted]`), end a placeholder with `|keep` (`"{{ref:hero|keep}}"`) to
 store its files there once and reuse them in later jobs: worth it for a reference used in several
 generations, not for a one-off image. Stored copies expire on their own (48 hours on both);
 `list_uploads` shows them and `delete_uploads` removes them at the end of a session.

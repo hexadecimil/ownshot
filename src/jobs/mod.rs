@@ -514,7 +514,7 @@ pub fn list(app: &App, filter: &Filter, limit: usize) -> Result<Vec<Job>> {
                                      WHERE ca.collection = ?3)
                 OR id IN (SELECT o.job_id FROM collection_assets ca JOIN job_outputs o ON o.asset_id = ca.asset_id
                           WHERE ca.collection = ?3))
-           AND (?4 IS NULL OR status = ?4)
+           AND (?4 IS NULL OR status = ?4 OR (?4 = 'waiting' AND status = 'running' AND waiting_on IS NOT NULL))
            AND (?5 IS NULL OR error_kind = ?5)
            AND (?6 IS NULL OR batch_id = ?6)
          ORDER BY created_at DESC LIMIT ?1"

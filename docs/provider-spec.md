@@ -47,9 +47,10 @@ needs a rebuild or restart.
    (`provider status queued`, or `status pointer /x matched nothing`), and a failed
    poll shows up there too; after 20 failed polls in a row the job fails.
 2. **The trace is the raw truth.** `debug: true` adds `trace`: the last request
-   (credentials shown as `<ENV_NAME>`) and response (status, headers, body) of
+   (credentials shown as `<ENV_NAME>`, or `<account email>` after a sign-in) and response (status, headers, body) of
    every step. Long strings such as inline base64 are shortened.
-3. **`check_spec` is offline.** It validates the TOML (line/column errors,
+3. **`check_spec` is offline**, except that it lists the server's tools for a signed-in account provider.
+   It validates the TOML (line/column errors,
    pointers must start with `/` or `header:`, every `{{var}}` must be provided or
    captured somewhere), replays the provider's fixtures, and with `model`/`input`
    renders the exact requests a generation would send. Variables later steps
@@ -60,7 +61,7 @@ needs a rebuild or restart.
    `serve` on a non-loopback address unless `--allow-spec-writes` is given.
 5. **Make the fix stick.** Copy the override into the repo's `providers/<key>.toml`
    and add or update a fixture (below) so `cargo test` keeps it working. A job's
-   `trace` has the same shape as a fixture's `exchanges`.
+   `trace` has the same shape as a fixture's `exchanges`; replace any account email in it.
 
 ## Top level
 
@@ -195,7 +196,7 @@ Common fields:
 
 | Field | Meaning |
 |---|---|
-| `method` | `GET`, `POST`, `PUT`… Default: `POST` for submit, `GET` otherwise. |
+| `method` | `GET`, `POST`, `PUT`… Default: `POST` for prepare, submit and upload complete, `GET` otherwise. |
 | `url` | Template. Relative to `base_url` unless it starts with `http`. Captured full URLs work: `url = "{{status_url}}"`. |
 | `headers` | Table of extra headers for this step only, templated. |
 | `body` | Templated JSON value (TOML table/array). Omitted = no body. |
@@ -244,7 +245,8 @@ OpenAI-style `/videos/{id}/content`). Same fields as a step; it may also set
 
 Each pointer may resolve to a string, an array, or objects. Strings are taken as:
 `http(s)://…` → downloaded; `data:…;base64,…` → decoded; `/relative/path` →
-joined to `base_url` and downloaded with credentials; anything else → ignored.
+joined to `base_url` and downloaded with credentials (not when `base_url` is a
+template: use `output_url`); anything else → ignored.
 Objects contribute their `url`, `uri`, `video_url`, `image_url`, `audio_url`,
 `downloadUrl` or `download_url` field. An object without one is turned into a URL
 by the step's `output_url` template, rendered with the object's own fields
@@ -386,7 +388,7 @@ spec, together with `<home>/providers/fixtures/<key>/*.json`.
   `expect.error` instead requires a failure containing that text.
 - `upload: {file_name, mime}` replays an upload of the 7-byte file `fixture`
   (steps `upload`, then `upload_put` / `upload_post`, then `upload_complete`);
-  `expect.reference` is the result.
+  `expect.reference` is the result. Add `hosted: true` to replay `[upload.hosted]`.
 - Every recorded exchange must be used.
 
 ## Example

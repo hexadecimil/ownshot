@@ -13,7 +13,7 @@ Coding agents should also read [`AGENTS.md`](AGENTS.md); this file follows it.
 ## Build and check
 
 Rustup picks the pinned toolchain from `rust-toolchain.toml` automatically; the crate's minimum supported Rust is 1.89.
-You also need Python 3 for the emulator.
+You also need Python 3.11 or later for the emulator.
 `ffmpeg` is optional: tests that need it skip themselves when it is missing.
 
 ```bash

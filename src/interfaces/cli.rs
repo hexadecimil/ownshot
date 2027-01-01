@@ -145,7 +145,7 @@ enum Command {
         /// Only jobs that read from or wrote into this collection.
         #[arg(long)]
         collection: Option<String>,
-        /// running, done or failed.
+        /// running (includes waiting jobs), waiting, done or failed.
         #[arg(long)]
         status: Option<String>,
         /// Only failed jobs of this kind: moderation, auth, quota, rate_limit, invalid_input, not_found,

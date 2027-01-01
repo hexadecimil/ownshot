@@ -12,7 +12,7 @@ cargo build --locked && python3 scripts/emulate.py --bin target/debug/ownshot
 ```
 
 `scripts/emulate.py` (stdlib only) drives the real binary over MCP against emulated provider APIs. It
-covers every tool and every spec. CI runs all three. Tests that need ffmpeg skip themselves when it is missing.
+covers every tool and every spec. CI runs all three on Linux, clippy and tests on macOS and Windows. Tests that need ffmpeg skip themselves when it is missing.
 
 ## Layout
 

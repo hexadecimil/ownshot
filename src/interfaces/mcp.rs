@@ -79,7 +79,7 @@ const INSTRUCTIONS: &str = "Generate images and video through the user's own pro
         requests without sending or spending anything. \
         retry {attempts, delay_secs} on generate resubmits after rate_limit, provider_error, network or timeout. \
         reuse: true on generate, run_recipe or batch defaults returns an identical earlier job's outputs at no cost \
-        (reused_from names it); an identical call while the first still runs returns that job unless reuse: false.\n\
+        (reused_from names it); an identical call within 5 minutes, while the first still runs, returns that job unless reuse: false.\n\
         Resources: ownshot://guide (this workflow in full), ownshot://providers/<key> (spec TOML), \
         ownshot://recipes/<name>.\n\
         Spend caps: set_budget {name, limit_usd}, then generate with budget and offer_id (or estimated_cost_usd); list_budgets shows what is left.\n\

@@ -72,18 +72,19 @@ only whether you are signed in, never a token. Budgets count USD: a job paid in 
 | HTTP: REST `/v1/*` and MCP `/mcp` | `ownshot serve --bind 127.0.0.1:8787` |
 | CLI | `ownshot prices seedance --res 1080p`, `generate`, `jobs`, `assets`, … (`--help`) |
 
-`serve` refuses a non-loopback address unless `OWNSHOT_TOKEN` is set. Then every request needs `Authorization: Bearer <token>`, and `save_spec` / `reset_spec` stay disabled unless `--allow-spec-writes` is given.
+`serve` refuses a non-loopback address unless `OWNSHOT_TOKEN` is set. Then every request needs `Authorization: Bearer <token>`. On a non-loopback address `save_spec` / `reset_spec` stay disabled unless `--allow-spec-writes` is given.
 
 ## Presets and extras
 
 A preset is a saved single generation; `--input` merges over its input field by field:
 
 ```bash
-ownshot recipes save video-draft --provider fal --model <model> --input '{"prompt": "…"}' --budget ad
-ownshot generate --recipe video-draft --input '{"prompt": "a bottle on wet stone"}'
+ownshot recipes save video-draft --provider fal --model <model> --input '{"prompt": "…"}'
+ownshot generate --recipe video-draft --input '{"prompt": "a bottle on wet stone"}' --wait
 ```
 
 The preset supplies provider, model, input, save_to, offer and budget; fields given in the call win.
+Without `--wait` the command submits and exits: the result is downloaded once an `ownshot mcp` or `serve` process runs.
 `ownshot recipes list` shows the presets.
 
 **Optional extras:**
@@ -92,7 +93,7 @@ The preset supplies provider, model, input, save_to, offer and budget; fields gi
 |---|---|
 | `COMFYUI_URL` (e.g. `http://127.0.0.1:8188`), optional `COMFYUI_TOKEN` | Your own ComfyUI server as provider `comfyui`: `input` is the API-format workflow, `{{asset:…}}` in a LoadImage node uploads the file, jobs cost 0 USD |
 | `ffmpeg` and `ffprobe` on PATH, or `FFMPEG` / `FFPROBE` in `[env]` | Previews; `width`, `height`, `duration_secs`, `has_audio` on assets; media operations; `{{job:…:last_frame}}` |
-| `EMBEDDINGS_API_KEY` (OpenAI), or `EMBEDDINGS_URL` + `EMBEDDINGS_MODEL` for any OpenAI-compatible endpoint such as Ollama | `similar_assets` |
+| `EMBEDDINGS_API_KEY` (OpenAI), or `EMBEDDINGS_URL` + `EMBEDDINGS_MODEL` in `[env]` for any OpenAI-compatible endpoint such as Ollama | `similar_assets` |
 
 ## How a generation works
 
@@ -151,7 +152,7 @@ stateDiagram-v2
 
 ### Provenance in files
 
-Every generated file carries where it came from, so a file shared, moved or restored from a backup
+Generated PNG, JPEG, MP4, MOV and WebM files carry where they came from, so a file shared, moved or restored from a backup
 still knows its history without the database. Saved outputs get one JSON record: `generator`
 (Ownshot version), `job_id`, `provider`, `model`, `input` (snippets expanded, `{{asset:…}}` / `{{ref:…}}`
 placeholders kept), `prompt` and `parents` (the asset ids the job read).
@@ -174,6 +175,17 @@ them) and a `hint`. Importing the same file again is harmless and links parents 
 
 Set `EMBED_METADATA = "false"` in `[env]` to store provider files unchanged. Embedding makes every
 job's file unique, so two jobs returning identical bytes no longer share one asset.
+
+### References, review and export
+
+- **Reference kinds.** `character` (a person or creature), `style` (look, palette, rendering), `product` (an object that
+  must stay exact), `environment` (a location), `composition` (framing, camera) and `brand` (logos, identity).
+- **Review.** Every asset starts as `draft`; `review_asset` makes it `approved` or `rejected`, and can change it back.
+  Rejected assets are skipped by `{{ref:…}}` and left out of `only_approved` exports.
+- **Export.** `export_collection` writes `<home>/exports/<name>-<time>.zip` with `files/`, `previews/` and
+  `collection.json`: each asset's metadata and review, the job that made it (provider, model, input, cost) and its references.
+- **Similarity.** `similar_assets` compares embeddings of the prompt, tags and description, not of the pixels. They are
+  recomputed when that text or the embedding model changes.
 
 ## Production pipelines
 
@@ -201,6 +213,7 @@ flowchart LR
 save_reference {"name": "bottle", "kind": "product", "description": "amber glass bottle, gold cap", "asset_ids": ["a1f3…"]}
 
 // 2. four hero stills: two aspect ratios × two seeds, the whole batch checked against a $3 cap
+save_snippet   {"name": "brand-light", "text": "soft window light, muted colours"}
 set_budget     {"name": "ad", "limit_usd": 3}
 generate_batch {"defaults": {"provider": "fal", "model": "<image model from get_provider>", "budget": "ad", "estimated_cost_usd": 0.05,
                              "input": {"prompt": "{{ref:bottle.description}} on wet black stone, {{snippet:brand-light}}",
@@ -211,12 +224,12 @@ generate_batch {"defaults": {"provider": "fal", "model": "<image model from get_
 // 3. keep the best take, animate it (priced from the catalog offer), continue from its last frame
 review_asset   {"asset_ids": ["b7…"], "status": "approved", "rating": 5}
 generate       {"provider": "kie", "model": "<video model>", "budget": "ad", "offer_id": "<from search_prices>",
-                "input": {"image_url": "{{asset:b7…}}", "duration": 5}}
+                "input": {"image_url": "{{asset:b7…}}", "duration": 5}, "save_to": {"collection": "ad"}}
 generate       {"provider": "kie", "model": "<video model>", "budget": "ad", "offer_id": "<from search_prices>",
-                "input": {"image_url": "{{job:<clip 1 job id>:last_frame}}", "duration": 5}}
+                "input": {"image_url": "{{job:<clip 1 job id>:last_frame}}", "duration": 5}, "save_to": {"collection": "ad"}}
 
-// 4. join, add the real packshot and the voice-over, export what was approved
-concat / overlay / mux_audio → export_collection {"collection": "ad", "only_approved": true}
+// 4. join, add the real packshot and the voice-over (save_to the same collection), approve the final cut, export
+concat → overlay → mux_audio → review_asset → export_collection {"collection": "ad", "only_approved": true}
 ```
 
 Every step is recorded, so `get_lineage` on the final video shows the whole graph back to the product photo:
@@ -300,10 +313,11 @@ flowchart LR
 
 The estimate is the first of a, b, c that exists. Without a budget, the estimate is only stored on the job.
 
-- **Offers.** `search_prices` returns catalog offers, cheapest first, each with a stable `offer_id` (provider, model, variant, mode, resolution, audio, quality; the price is not part of it). It lists only the user's configured providers by default (once at least one key is set); `configured_only: false` (CLI `prices --all`) lists every provider. Video and image prices come from [ai-media-api-prices](https://github.com/jutsuhq/ai-media-api-prices); `kind: "image"` lists image offers. `estimate_cost` shows the number and the formula used to get it. A saved preset already carries its `offer_id`, so running it needs no price search.
+- **Offers.** `search_prices` returns catalog offers, cheapest first, each with a stable `offer_id` (provider, model, variant, mode, resolution, audio, quality; the price is not part of it). It lists only the user's configured providers by default (once at least one key is set); `configured_only: false` (CLI `prices --all`) lists every provider. Video and image prices come from [ai-media-api-prices](https://github.com/jutsuhq/ai-media-api-prices); `kind: "image"` lists image offers, where `base` marks the ~1 MP rows to compare and `notes` holds surcharges. `estimate_cost` shows the number and the formula used to get it. A saved preset already carries its `offer_id`, so running it needs no price search.
 - **Seconds** are read from `duration`, `duration_seconds`, `duration_secs`, `seconds`, `video_length` or `length`. `"5s"` counts as 5.
 - **Output count** is read from `num_images`, `n`, `num_outputs`, `image_count`, `number_of_images`, `sample_count`, `batch_size`, `num_videos` or `count`. The top level is checked first, then nested objects.
-- **Spending.** A job counts its reported USD cost once known, otherwise its estimate. Failed jobs count nothing.
+- **Spending.** A job counts its reported USD cost once known, otherwise its estimate. Failed and cancelled jobs count nothing, even if the provider bills them.
+- **Limits.** A budget applies only to jobs that name it, and it compares estimates: the final price can differ.
 - **Batches** are admitted against the budget as one sum, so a batch either fits or is refused whole.
 
 ### Not paying twice
@@ -316,8 +330,9 @@ count by asset id, which is a content hash, so the same files give the same fing
   fingerprint is done, its outputs are all still in the library and none is rejected, the call returns at once with a
   new job. That job is `done`, costs 0 USD, names the original in `reused_from`, and links the same assets as outputs
   and inputs. It is filed into its own `save_to`, belongs to its own batch, and chains like any job. `get_stats` and
-  the price-history median skip reused jobs, so they count only real generations. Reuse is off by default, because
-  models are not deterministic and a repeat is usually meant as a new variant.
+  the price-history median skip reused jobs, so they count only real generations. Reuse also joins
+  an identical job that is still running. It is off by default, because models are not deterministic and a repeat is
+  usually meant as a new variant.
 - **Identical requests in flight.** A request identical to one started in the last 5 minutes that is still waiting
   or running is not submitted again, even without `reuse`: agents call again when their client times out. With the
   same `save_to` the call returns that job, with a `note` saying so. Otherwise, or in a batch, it gets a new job that
@@ -364,7 +379,7 @@ Every failed job carries `error_kind`, `retryable` and a `hint` with what to do 
 | `timeout` | **yes** | Retry, or switch provider |
 
 The kind is classified in this order:
-1. The provider's error text, using built-in patterns plus the spec's [`[errors.kinds]`](provider-spec.md#errorskinds-optional).
+1. The provider's error text, using the spec's [`[errors.kinds]`](provider-spec.md#errorskinds-optional), then built-in patterns.
 2. The HTTP status.
 3. The engine's own messages.
 
@@ -378,7 +393,7 @@ Retries are off by default, because some providers bill a failed attempt.
 
 ## Interface
 
-The same operations exist as MCP tools, REST endpoints and CLI commands. They are defined once, in `src/api/`. Keys are the exception: `keys set` and `keys remove` are CLI-only, so a secret never passes through a tool call; the MCP tools `list_keys` and `test_key` only report status. The MCP server also sends short instructions, so an agent knows the order of the tools without reading this file.
+The same operations exist as MCP tools, REST endpoints and CLI commands. They are defined once, in `src/api/`. Keys and sign-in are the exception: `keys set`, `keys remove`, `login` and `logout` are CLI-only, so a secret never passes through a tool call; the MCP tools `list_keys` and `test_key` only report status. The MCP server also sends short instructions, so an agent knows the order of the tools without reading this file.
 
 <details open>
 <summary><b>Generate and follow jobs</b></summary>
@@ -564,7 +579,7 @@ flowchart TB
     subgraph engine["providers/ (engine)"]
         registry["mod.rs<br/>built-ins + overrides, hot reload"]
         run["engine.rs<br/>prepare → submit → poll → result"]
-        specs[/"providers/*.toml<br/>43 specs + fixtures"/]
+        specs[/"providers/*.toml<br/>45 specs, with fixtures"/]
     end
     api --> core
     api --> library
@@ -580,18 +595,19 @@ flowchart TB
   - uploads.
 
   `build.rs` embeds every spec and fixture. Files in `<home>/providers/` override built-ins and are reloaded when they change.
-- **One request type end to end.** The request a spec renders is the same one that is sent, shown by `check_spec`, stored in a job's trace and compared with fixtures, so these cannot drift apart. Credentials never leave the auth layer: traces show `<ENV_NAME>` instead.
-- **Auth schemes live in the engine,** so specs only name env vars. Supported: `bearer`, `header`, `query`, `headers`, `basic`, `jwt_hs256` (Kling) and `command` (gcloud tokens).
-- **Jobs survive restarts and parallel processes.** State lives in SQLite. Every process runs a worker, and each job is polled by whichever process wins the `UPDATE … RETURNING` lease. A retry or a job whose parents finished goes back through the same queue.
+- **One request type end to end.** The request a spec renders is the same one that is sent, shown by `check_spec`, stored in a job's trace and compared with fixtures, so these cannot drift apart. Credentials never leave the auth layer: traces show `<ENV_NAME>` instead, or the account's email after a sign-in.
+- **Auth schemes live in the engine,** so specs only name env vars. Supported: `bearer`, `header`, `query`, `headers`, `basic`, `jwt_hs256` (Kling), `command` (gcloud tokens), `oauth` (account sign-in) and `none`.
+- **Jobs survive restarts and parallel processes.** State lives in SQLite. Every `mcp` and `serve` process, and any CLI command with `--wait`, runs a worker, and each job is polled by whichever process wins the `UPDATE … RETURNING` lease. A retry or a job whose parents finished goes back through the same queue.
 - **One schema, no migrations (pre-release).** `src/db/schema.sql` creates the database. A library from another schema version is refused with a message instead of being migrated.
 - **Results are always local.** URLs, data URIs, base64 and authenticated downloads are all streamed into `<home>/assets/`, named by content hash.
 
 ```
 <home>/
-  ownshot.db   jobs, assets, references, collections, lineage, batches, budgets,
+  ownshot.db           jobs, assets, references, collections, lineage, batches, budgets,
                        embeddings, snippets, recipes, upload cache (schema: src/db/schema.sql)
   assets/              files, named by content hash
   assets/previews/     JPEG previews
+  assets/fitted/       copies scaled down for providers with an image size limit
   exports/             collection ZIPs
   providers/           spec overrides (hot-reloaded)
   config.toml          [env]: settings; secrets kept in the file (mode 0600) or a
@@ -620,7 +636,7 @@ python3 scripts/emulate.py --bin "$PWD/target/debug/ownshot"
 - every MCP tool, MCP prompt and MCP resource;
 - batches, chains and `last_frame`;
 - error kinds;
-- every recorded fixture, replayed over HTTP.
+- every recorded generation fixture, replayed over HTTP.
 
 `--only kie,fal` narrows the run. CI runs both commands on Linux, and `cargo test` on macOS and Windows too.
 
